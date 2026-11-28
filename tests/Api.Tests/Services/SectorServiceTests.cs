@@ -1,4 +1,5 @@
 using InvestissementsDashboard.Api.Services;
+using InvestissementsDashboard.Shared;
 using InvestissementsDashboard.Shared.Models;
 using Moq;
 using Xunit;
@@ -144,6 +145,85 @@ public class SectorServiceTests
         var result = await CreateService(mock).GetDistributionAsync("Stocks");
 
         Assert.All(result, d => Assert.Equal(33.33m, d.WeightInPortfolio));
+    }
+
+    [Fact]
+    public async Task GetDistributionAsync_MultiSectorAsset_SplitsValueByPercentage()
+    {
+        var mock = MockAssets(Asset("Stocks", "ETF_Stocks", "Technology : 60% - Financial : 40%", 10_000m));
+
+        var result = await CreateService(mock).GetDistributionAsync("Stocks");
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(6_000m, result.Single(d => d.Name == "Technology").CurrentTotal);
+        Assert.Equal(4_000m, result.Single(d => d.Name == "Financial").CurrentTotal);
+        Assert.DoesNotContain(result, d => d.Name.Contains(':'));
+    }
+
+    [Fact]
+    public async Task GetDistributionAsync_MixedSimpleAndMultiSector_AggregatesSameSector()
+    {
+        var mock = MockAssets(
+            Asset("Stocks", "Stock",      "Energy",                         2_000m),
+            Asset("Stocks", "ETF_Stocks", "Energy : 25% - Technology : 75%", 4_000m));
+
+        var result = await CreateService(mock).GetDistributionAsync("Stocks");
+
+        Assert.Equal(3_000m, result.Single(d => d.Name == "Energy").CurrentTotal);
+        Assert.Equal(3_000m, result.Single(d => d.Name == "Technology").CurrentTotal);
+        Assert.Equal(50m, result.Single(d => d.Name == "Energy").WeightInPortfolio);
+    }
+
+    [Fact]
+    public async Task GetDistributionAsync_ZeroPercentSector_IsExcluded()
+    {
+        var mock = MockAssets(Asset("Stocks", "ETF_Stocks", "Technology : 100% - Utilities : 0%", 1_000m));
+
+        var result = await CreateService(mock).GetDistributionAsync("Stocks");
+
+        Assert.Single(result);
+        Assert.Equal("Technology", result[0].Name);
+    }
+
+    [Fact]
+    public async Task GetDistributionAsync_PercentagesNotSummingTo100_AreKeptAsEntered()
+    {
+        var mock = MockAssets(Asset("Stocks", "ETF_Stocks", "Government : 68% - Financial : 21%", 1_000m));
+
+        var result = await CreateService(mock).GetDistributionAsync("Stocks");
+
+        Assert.Equal(680m, result.Single(d => d.Name == "Government").CurrentTotal);
+        Assert.Equal(210m, result.Single(d => d.Name == "Financial").CurrentTotal);
+    }
+
+    // ── SectorParser ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Parse_SingleSector_ReturnsFullWeight()
+    {
+        Assert.Equal([("Energy", 1m)], SectorParser.Parse(" Energy "));
+    }
+
+    [Fact]
+    public void Parse_Breakdown_ReturnsEachSectorWithItsPercentage()
+    {
+        var result = SectorParser.Parse("Technology : 27% - Consumer_Staples : 6%").ToList();
+
+        Assert.Equal([("Technology", 0.27m), ("Consumer_Staples", 0.06m)], result);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Parse_EmptyString_ReturnsEmpty(string sector)
+    {
+        Assert.Empty(SectorParser.Parse(sector));
+    }
+
+    [Fact]
+    public void Parse_ZeroPercentEntry_IsDropped()
+    {
+        Assert.Equal([("Financial", 0.51m)], SectorParser.Parse("Technology : 0% - Financial : 51%"));
     }
 
     [Fact]

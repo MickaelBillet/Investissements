@@ -31,6 +31,7 @@ Les champs de chaque DTO sont décrits dans `src/Backend/Api/Docs/SPECS.md` §4.
 - Toute modification d'un DTO est un changement de contrat : mettre à jour l'Api (`SheetMappers`, services), les ViewModels/composants du Client, l'outil MCP concerné et `src/Backend/Api/Docs/SPECS.md` §4 dans le même geste, avec leurs tests.
 - Les constantes de `Constants/` doivent rester alignées sur `src/Backend/Scripts/Config.gs` (`ASSET_CLASS`, `ASSET_TYPE`, `SUPPORT_TYPE`, `SUPPORT`) et sur la taxonomie du `CLAUDE.md` racine §6.5. `Client.Shared` les utilise ; les utiliser pour tout nouveau code plutôt que de coder ces chaînes en dur.
 - `GeographyParser` est utilisé par l'Api (`GeographyService`) et par le Client (`GeographySectorFilter`, coefficients de zone) : un seul parseur pour les deux côtés.
+- `SectorParser` lit la colonne `Sector` (secteur simple = 100 %, ou ventilation au format de `GeographyParser`, auquel il délègue ; entrées à 0 % ignorées). Utilisé par l'Api (`SectorService`) et par le Client (`GeographySectorFilter`, coefficients de secteur).
 - Aucune dépendance (ni paquet NuGet, ni référence de projet) : la bibliothèque doit rester utilisable partout.
 
 ## 4. Tests

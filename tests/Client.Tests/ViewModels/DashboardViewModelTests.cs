@@ -576,7 +576,22 @@ public class DashboardViewModelTests
         Assert.Equal(0.41m, result[1]);
     }
 
-    // ── GetAssetsForSector ────────────────────────────────────────────────────
+    // ── GetAssetsForSector / GetSectorCoefficients ────────────────────────────
+
+    [Fact]
+    public async Task GetSectorCoefficients_ReturnsPctForMatchingAssets()
+    {
+        var mock = MockWithAssets(
+            TestData.Asset(id: 1, assetClass: "Stocks", sector: "Technology : 15% - Financial : 19%", currentTotal: 1_000m),
+            TestData.Asset(id: 2, assetClass: "Stocks", sector: "Financial",                          currentTotal: 500m));
+        var vm = CreateVm(mock);
+        await vm.InitializeAsync();
+
+        var result = vm.GetSectorCoefficients("Stocks", "Financial");
+
+        Assert.Equal(0.19m, result[1]);
+        Assert.Equal(1m,    result[2]);
+    }
 
     [Fact]
     public async Task GetAssetsForSector_FiltersAssetsByClassAndSector()

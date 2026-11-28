@@ -129,7 +129,9 @@ else
                                 @L.Translate("Back")
                             </MudButton>
                             <AssetTable Title="@ViewModel.GetSelectionTitle(panel)"
-                                        Assets="@ViewModel.GetAssetsForSector(geoClass, ViewModel.SelectedSector)" />
+                                        Assets="@ViewModel.GetAssetsForSector(geoClass, ViewModel.SelectedSector)"
+                                        Coefficients="@ViewModel.GetSectorCoefficients(geoClass, ViewModel.SelectedSector)"
+                                        CoefficientHeaderKey="Col_SectorCoefficient" />
                         </MudStack>
                     }
                     else if (ViewModel.IsLeafLevel(panel))

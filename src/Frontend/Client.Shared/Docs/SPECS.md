@@ -108,7 +108,7 @@ Footer : total de la colonne Valeur actuelle.
 Quand le drill-down Classes d'actifs atteint le niveau 1 et que la classe sélectionnée est `Stocks` ou `Bonds`, la colonne droite affiche **deux donuts côte à côte** à la place du tableau de distribution habituel :
 
 - **Zones géographiques** : alimenté par `ViewModel.GetGeographyForClass(assetClass)`, pré-chargé au démarrage depuis `GET /api/portfolio/geography/{assetClass}`
-- **Secteurs** : alimenté par `ViewModel.GetSectorForClass(assetClass)`, pré-chargé au démarrage depuis `GET /api/portfolio/sector/{assetClass}` (l'Api ne retient que les `AssetType` marqués éligibles, `GeoSectorEligible = TRUE` dans l'onglet `AssetType` du Sheet ; chaque actif compte pour 100 % dans son secteur)
+- **Secteurs** : alimenté par `ViewModel.GetSectorForClass(assetClass)`, pré-chargé au démarrage depuis `GET /api/portfolio/sector/{assetClass}` (l'Api ne retient que les `AssetType` marqués éligibles, `GeoSectorEligible = TRUE` dans l'onglet `AssetType` du Sheet ; un secteur simple compte pour 100 % de la valeur de l'actif, une ventilation `Secteur : X% - …` la répartit au prorata)
 - Si l'un de ces appels échoue, son donut reste vide (l'erreur est journalisée) sans empêcher le reste du dashboard de s'afficher
 
 **Agents IA (MAUI uniquement)** : dans l'application Windows, chaque ligne `Stock` d'un `AssetTable` propose un bouton « Lancer un agent » ; un dialogue demande l'agent (Stock ou News), puis une fenêtre affiche la réponse (progression, résultat ou erreur). Absent du site web. Voir `CLAUDE.md` §7.10.
@@ -119,7 +119,7 @@ Quand le drill-down Classes d'actifs atteint le niveau 1 et que la classe sélec
 
 **Navigation zone** : cliquer sur une zone remplace les deux donuts par un `AssetTable` filtré via `ViewModel.GetAssetsForZone(assetClass, zone)` — actifs dont le champ `geography` contient la zone. Bouton **Retour** ramène aux deux donuts. Géré par `DashboardViewModel.SelectedZone`.
 
-**Navigation secteur** : cliquer sur un secteur remplace les deux donuts par un `AssetTable` filtré via `ViewModel.GetAssetsForSector(assetClass, sector)` — actifs dont le champ `sector` correspond au secteur, avec le même filtre d'éligibilité (`GeoSectorEligible`) que le donut pour que les totaux concordent. Bouton **Retour** ramène aux deux donuts. Géré par `DashboardViewModel.SelectedSector`.
+**Navigation secteur** : cliquer sur un secteur remplace les deux donuts par un `AssetTable` filtré via `ViewModel.GetAssetsForSector(assetClass, sector)` — actifs dont le champ `sector` contient ce secteur (secteur simple ou entrée de la ventilation), avec une colonne « Coefficient secteur » (`ViewModel.GetSectorCoefficients`) et un total pondéré, avec le même filtre d'éligibilité (`GeoSectorEligible`) que le donut pour que les totaux concordent. Bouton **Retour** ramène aux deux donuts. Géré par `DashboardViewModel.SelectedSector`.
 
 `SelectedZone` et `SelectedSector` (`DashboardViewModel`) sont mutuellement exclusifs — en sélectionner un efface l'autre. Les deux sont indépendants de `PanelState`.
 

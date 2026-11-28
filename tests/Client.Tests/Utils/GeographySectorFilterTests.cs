@@ -135,4 +135,49 @@ public class GeographySectorFilterTests
 
         Assert.Equal(["Large", "Small"], result.Select(a => a.Name));
     }
+
+    [Fact]
+    public void AssetsForSector_MultiSectorAsset_IsIncluded()
+    {
+        var assets = new[]
+        {
+            TestData.Asset(id: 1, name: "World ETF", sector: "Technology : 27% - Financial : 27%"),
+            TestData.Asset(id: 2, name: "Bank",      sector: "Financial"),
+            TestData.Asset(id: 3, name: "Oil",       sector: "Energy"),
+        };
+
+        var result = GeographySectorFilter.AssetsForSector(assets, _types, "Stocks", "Financial");
+
+        Assert.Equal([1, 2], result.Select(a => a.Id).Order());
+    }
+
+    [Fact]
+    public void AssetsForSector_ZeroPercentSector_IsExcluded()
+    {
+        var assets = new[] { TestData.Asset(id: 1, sector: "Technology : 0% - Financial : 51%") };
+
+        Assert.Empty(GeographySectorFilter.AssetsForSector(assets, _types, "Stocks", "Technology"));
+    }
+
+    // ── SectorCoefficients ────────────────────────────────────────────────────
+
+    [Fact]
+    public void SectorCoefficients_MultiSectorAsset_ReturnsPercentage()
+    {
+        var assets = new[] { TestData.Asset(id: 1, sector: "Technology : 27% - Financial : 19%") };
+
+        var result = GeographySectorFilter.SectorCoefficients(assets, _types, "Stocks", "Financial");
+
+        Assert.Equal(0.19m, result[1]);
+    }
+
+    [Fact]
+    public void SectorCoefficients_SimpleSector_ReturnsOne()
+    {
+        var assets = new[] { TestData.Asset(id: 1, sector: "Energy") };
+
+        var result = GeographySectorFilter.SectorCoefficients(assets, _types, "Stocks", "Energy");
+
+        Assert.Equal(1m, result[1]);
+    }
 }

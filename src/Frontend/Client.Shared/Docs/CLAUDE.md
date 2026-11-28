@@ -142,7 +142,7 @@ Règle commune aux tableaux : le total du pied est toujours fourni au composant 
 | Méthode(s) du ViewModel | Déléguée(s) à |
 |---|---|
 | `GetDistribution`, `GetAssetsForPanel`, libellé `AssetType` de `GetPanelTitle` | `IPanelDistributionService` (`GetDistribution`, `GetLeafAssets`, `TranslateAssetType`) |
-| `GetAssetsForZone`, `GetZoneCoefficients`, `GetAssetsForSector` | `GeographySectorFilter` |
+| `GetAssetsForZone`, `GetZoneCoefficients`, `GetAssetsForSector`, `GetSectorCoefficients` | `GeographySectorFilter` |
 | `GetGeographyForClass`, `GetSectorForClass` | `DistributionCalculator.FromApi` |
 | Les 10 propriétés de variation | `VariationCalculator` |
 
@@ -250,7 +250,7 @@ Le menu « ⋮ » de `MainLayout` contient l'entrée « Synchroniser » : `MainV
 
 ### 7.9 AssetTable — colonne coefficient de zone
 
-`AssetTable` accepte `IReadOnlyDictionary<int, decimal>? Coefficients` (clé = `AssetDto.Id`, valeur 0–1). Fourni uniquement par le drill-down géographique (`DashboardViewModel.GetZoneCoefficients(assetClass, zone)`), il ajoute la colonne « Coefficient zone » (`Col_GeoCoefficient`, après « Valeur actuelle ») et le total du pied de tableau devient **pondéré** (Σ valeur × coefficient) au lieu de la somme brute — calcul porté par `AssetViewModel.GetTotal(assets, coefficients)`, pas par le composant. Ordre des colonnes : Nom, Valeur actuelle, [Coefficient zone], Plus-value latente, ROI, Rendement.
+`AssetTable` accepte `IReadOnlyDictionary<int, decimal>? Coefficients` (clé = `AssetDto.Id`, valeur 0–1). Fourni par le drill-down géographique (`DashboardViewModel.GetZoneCoefficients(assetClass, zone)`) et par le drill-down sectoriel (`GetSectorCoefficients(assetClass, sector)`), il ajoute la colonne de coefficient après « Valeur actuelle », dont l'en-tête est donné par `CoefficientHeaderKey` (défaut `Col_GeoCoefficient` « Coefficient zone » ; `Col_SectorCoefficient` « Coefficient secteur » pour les secteurs), et le total du pied de tableau devient **pondéré** (Σ valeur × coefficient) au lieu de la somme brute — calcul porté par `AssetViewModel.GetTotal(assets, coefficients)`, pas par le composant. Ordre des colonnes : Nom, Valeur actuelle, [Coefficient zone ou secteur], Plus-value latente, ROI, Rendement.
 
 ### 7.10 IAgentRunner — lancement d'un agent IA depuis la liste des actions
 

@@ -23,13 +23,27 @@ public static class GeographySectorFilter
         ZoneMatches(assets, assetTypes, assetClass, zone).ToDictionary(m => m.Asset.Id, m => m.Coefficient);
 
     public static IReadOnlyList<AssetDto> AssetsForSector(
+        IEnumerable<AssetDto> assets, IReadOnlyList<AssetTypeReferenceDto> assetTypes, string assetClass, string sector) =>
+        SectorMatches(assets, assetTypes, assetClass, sector)
+            .Select(m => m.Asset)
+            .OrderByDescending(a => a.CurrentTotal)
+            .ToList();
+
+    // A fund can span several sectors (e.g. "Technology : 27% - Financial : 27%"), so, as for zones,
+    // the sector's true weight is CurrentTotal × coefficient.
+    public static IReadOnlyDictionary<int, decimal> SectorCoefficients(
+        IEnumerable<AssetDto> assets, IReadOnlyList<AssetTypeReferenceDto> assetTypes, string assetClass, string sector) =>
+        SectorMatches(assets, assetTypes, assetClass, sector).ToDictionary(m => m.Asset.Id, m => m.Coefficient);
+
+    private static IEnumerable<(AssetDto Asset, decimal Coefficient)> SectorMatches(
         IEnumerable<AssetDto> assets, IReadOnlyList<AssetTypeReferenceDto> assetTypes, string assetClass, string sector)
     {
         var eligibleTypes = EligibleTypes(assetTypes);
         return assets
-            .Where(a => a.AssetClass == assetClass && eligibleTypes.Contains(a.AssetType) && a.Sector == sector)
-            .OrderByDescending(a => a.CurrentTotal)
-            .ToList();
+            .Where(a => a.AssetClass == assetClass && eligibleTypes.Contains(a.AssetType))
+            .SelectMany(a => SectorParser.Parse(a.Sector)
+                .Where(s => s.Sector == sector)
+                .Select(s => (Asset: a, Coefficient: s.Pct)));
     }
 
     private static IEnumerable<(AssetDto Asset, decimal Coefficient)> ZoneMatches(

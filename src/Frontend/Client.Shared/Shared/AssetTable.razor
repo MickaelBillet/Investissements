@@ -16,7 +16,7 @@
         <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Col_CurrentValue")</MudTh>
         @if (Coefficients is not null)
         {
-            <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Col_GeoCoefficient")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate(CoefficientHeaderKey)</MudTh>
         }
         <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Col_UnrealizedGain")</MudTh>
         <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Col_ROI")</MudTh>
@@ -33,7 +33,7 @@
         </MudTd>
         @if (Coefficients is not null)
         {
-            <MudTd DataLabel="@L.Translate("Col_GeoCoefficient")" Style="text-align:right;">
+            <MudTd DataLabel="@L.Translate(CoefficientHeaderKey)" Style="text-align:right;">
                 @(Coefficients.TryGetValue(context.Id, out var coefficient) ? (coefficient * 100m).ToPercentage(1) : "—")
             </MudTd>
         }
@@ -85,9 +85,12 @@
     [Parameter, EditorRequired] public new IReadOnlyList<AssetDto> Assets { get; set; } = [];
     [Parameter]                 public string?                  Title  { get; set; }
 
-    // Per-asset zone coefficient (0–1), keyed by AssetDto.Id — when provided, an extra
+    // Per-asset zone or sector coefficient (0–1), keyed by AssetDto.Id — when provided, an extra
     // column is shown and the footer total is weighted instead of summing CurrentTotal.
     [Parameter]                 public IReadOnlyDictionary<int, decimal>? Coefficients { get; set; }
+
+    // Translation key of the coefficient column header: the same table serves the zone and the sector drill-downs.
+    [Parameter]                 public string CoefficientHeaderKey { get; set; } = "Col_GeoCoefficient";
 
     private bool AgentsAvailable => ViewModel.IsAgentAvailable;
 
