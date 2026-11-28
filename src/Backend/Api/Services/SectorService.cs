@@ -1,3 +1,4 @@
+using InvestissementsDashboard.Shared;
 using InvestissementsDashboard.Shared.Models;
 
 namespace InvestissementsDashboard.Api.Services;
@@ -21,13 +22,16 @@ internal sealed class SectorService(IAssetsService assetsService) : ISectorServi
 
         foreach (var asset in assets)
         {
-            if ((asset.AssetClass == assetClass) 
-                && eligibleAssetTypes.Contains(asset.AssetType)
-                && (string.IsNullOrWhiteSpace(asset.Sector) is false)
-                && (asset.CurrentTotal is > 0m))
+            if (asset.AssetClass != assetClass) continue;
+            if (!eligibleAssetTypes.Contains(asset.AssetType)) continue;
+            if (asset.CurrentTotal is not > 0m) continue;
+
+            // A fund lists several sectors ("Technology : 27% - Financial : 27%"): its value is split
+            // across them; a single-sector asset counts for 100 % of its value.
+            foreach (var (sector, pct) in SectorParser.Parse(asset.Sector))
             {
-                sectorMap.TryAdd(asset.Sector, 0m);
-                sectorMap[asset.Sector] += asset.CurrentTotal.Value;
+                sectorMap.TryAdd(sector, 0m);
+                sectorMap[sector] += asset.CurrentTotal.Value * pct;
             }
         }
 

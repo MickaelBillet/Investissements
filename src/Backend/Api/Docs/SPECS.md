@@ -307,7 +307,10 @@ Retourne la répartition sectorielle pour une classe d'actifs. Consommée par le
 
 **Notes :**
 - Seuls les actifs de la classe demandée, dont l'`AssetType` est marqué `GeoSectorEligible` dans l'onglet `AssetType` et dont `currentTotal` est strictement positif, sont pris en compte
-- Contrairement à la géographie, il n'y a pas de ventilation : chaque actif compte pour 100 % de sa valeur dans **son** secteur (colonne `Sector`, valeur libre) ; les actifs sans secteur sont ignorés
+- La colonne `Sector` (valeur libre) accepte deux formats, lus par `SectorParser` (`src/Common/Shared/Utils/`) :
+  - secteur simple (`Energy`) : l'actif compte pour 100 % de sa valeur dans ce secteur ;
+  - ventilation (`Technology : 27% - Financial : 27% - …`, même format que `geography`) : la valeur de l'actif est ventilée au prorata de chaque secteur. Les pourcentages sont pris tels quels, sans normalisation (comme pour la géographie : une ligne à 106 % compte 6 % de trop, une ligne à 89 % laisse 11 % hors des secteurs) ; les entrées à 0 % sont ignorées
+- Les actifs sans secteur sont ignorés
 - `weightInPortfolio` est rapporté au total des secteurs retenus (pas au total du portefeuille)
 - `id` est toujours `null` (les secteurs sont des valeurs libres sans table de référence)
 - Résultats triés par `currentTotal` décroissant

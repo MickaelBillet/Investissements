@@ -114,6 +114,7 @@
   <data name="Col_Yield"         xml:space="preserve"><value>Rendement</value></data>
   <data name="Col_Weight"        xml:space="preserve"><value>Poids</value></data>
   <data name="Col_GeoCoefficient" xml:space="preserve"><value>Coefficient zone</value></data>
+  <data name="Col_SectorCoefficient" xml:space="preserve"><value>Coefficient secteur</value></data>
   <data name="Table_Total"       xml:space="preserve"><value>Total</value></data>
   <data name="Col_Capital"       xml:space="preserve"><value>Capital</value></data>
   <data name="Col_Coupons"       xml:space="preserve"><value>Coupons</value></data>

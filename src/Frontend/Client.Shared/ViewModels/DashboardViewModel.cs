@@ -244,6 +244,9 @@ public class DashboardViewModel(IPortfolioService portfolioService, ILocalizatio
     public IReadOnlyList<AssetDto> GetAssetsForSector(string assetClass, string sector) =>
         GeographySectorFilter.AssetsForSector(ActiveAssets(), _assetTypeRef, assetClass, sector);
 
+    public IReadOnlyDictionary<int, decimal> GetSectorCoefficients(string assetClass, string sector) =>
+        GeographySectorFilter.SectorCoefficients(ActiveAssets(), _assetTypeRef, assetClass, sector);
+
     private IEnumerable<AssetDto> ActiveAssets() =>
         _assets.Where(a => a.CurrentTotal is > 0);
 }

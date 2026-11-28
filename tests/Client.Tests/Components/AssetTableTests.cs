@@ -107,6 +107,21 @@ public class AssetTableTests : BunitContext
     }
 
     [Fact]
+    public void AssetTable_WhenSectorHeaderKeyProvided_DisplaysSectorCoefficientHeader()
+    {
+        var assets = new[] { TestData.Asset(id: 1, name: "MSCI World", currentTotal: 1_000m) };
+        var coefficients = new Dictionary<int, decimal> { [1] = 0.27m };
+
+        var cut = Render<AssetTable>(p => p
+            .Add(c => c.Assets, assets)
+            .Add(c => c.Coefficients, coefficients)
+            .Add(c => c.CoefficientHeaderKey, "Col_SectorCoefficient"));
+
+        Assert.Contains("Coefficient secteur", cut.Markup);
+        Assert.DoesNotContain("Coefficient zone", cut.Markup);
+    }
+
+    [Fact]
     public void AssetTable_WhenCoefficientsProvided_FooterUsesWeightedTotal()
     {
         var assets = new[]

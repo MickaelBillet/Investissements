@@ -67,7 +67,7 @@ src/Backend/Api/
 │   ├── BondScheduleService.cs
 │   ├── GeographyService.cs
 │   ├── PortfolioMetricsService.cs
-│   ├── SectorService.cs           # Répartition sectorielle (un actif = 100 % de son secteur)
+│   ├── SectorService.cs           # Répartition sectorielle (secteur simple = 100 %, ou ventilation pondérée via SectorParser)
 │   ├── SnapshotService.cs
 │   ├── SyncService.cs             # Appelle le Web App Apps Script (HttpClient typé, timeout 100 s)
 │   ├── WatchlistService.cs        # Lit l'onglet Watchlist (Name, ISIN), cache 5 min
@@ -170,7 +170,7 @@ Ne jamais lire ces valeurs autrement que via `IConfiguration` injecté.
 | GET | `/api/portfolio/metrics/history` | `PortfolioMetricsService.GetIndexedHistoryAsync` — historique `Snapshot`, normalisé base 100 |
 | GET | `/api/assets/bondschedule` | `BondScheduleService` — agrège les assets par mois/année extrait du champ `information` (format `MM/YYYY`), avec le détail par actif (`bonds[]`) ; ajoute les coupons annuels à venir (taux en colonne P) |
 | GET | `/api/portfolio/geography/{assetClass}` | `GeographyService` — parsing pondéré depuis les assets |
-| GET | `/api/portfolio/sector/{assetClass}` | `SectorService` — somme des assets par `sector` (types `GeoSectorEligible`) |
+| GET | `/api/portfolio/sector/{assetClass}` | `SectorService` — somme des assets par `sector`, ventilée au prorata pour les valeurs multi-secteurs (types `GeoSectorEligible`) |
 | POST | `/api/mcp` | MCP JSON-RPC 2.0 — `McpService` |
 | GET | `/api/auth/verify` | Teste le mot de passe du dashboard — `AuthFunction` |
 | POST | `/api/sync` | Déclenche `snapshotQuotidien()` via le Web App Apps Script protégé — `SyncFunction` / `SyncService` |
@@ -265,7 +265,7 @@ Sert l'outil `SearchWeb` de l'agent Contexte (application MAUI, voir `src/Agents
 
 ## 11. Tests (`tests/Api.Tests/`)
 
-xUnit + Moq, 187 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
+xUnit + Moq, 196 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
 - `Functions/` — `AgentConfigFunction`, `AssetsFunction`, `AuthFunction`, `McpFunction`, `SectorFunction`, `WatchlistFunction`, `WebSearchFunction`
 - `Mcp/` — `McpHandlerTests`
 - `Middleware/` — `DashboardAuthMiddleware`

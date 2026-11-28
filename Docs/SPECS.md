@@ -53,7 +53,7 @@ SRS_08 Un contrôle graphique doit permettre de revenir au graphique à secteurs
 
 #### Détail des actifs
 
-SRS_14 Lorsque le dernier niveau de drill-down est atteint (actifs du type, actifs du support, actifs du niveau de risque), un tableau s'affiche à côté du graphique à secteurs (SRS_19) présentant pour chaque actif : le nom, la valeur actuelle en euros, la plus-value latente en euros, le ROI en % et le rendement en euros. Dans le drill-down par zone géographique (SRS_21), une colonne « coefficient de zone » (SRS_30) s'ajoute après la valeur actuelle
+SRS_14 Lorsque le dernier niveau de drill-down est atteint (actifs du type, actifs du support, actifs du niveau de risque), un tableau s'affiche à côté du graphique à secteurs (SRS_19) présentant pour chaque actif : le nom, la valeur actuelle en euros, la plus-value latente en euros, le ROI en % et le rendement en euros. Dans le drill-down par zone géographique (SRS_21), une colonne « coefficient de zone » (SRS_30) s'ajoute après la valeur actuelle ; dans le drill-down par secteur (SRS_22), une colonne « coefficient de secteur » (SRS_30) s'y ajoute de la même façon
 
 #### ETF Stocks — Groupement par thématique
 
@@ -65,7 +65,7 @@ SRS_20 Lorsque le drill-down Classes d'actifs atteint le niveau 1 (type d'actif)
 
 SRS_21 Lorsque l'utilisateur sélectionne une zone géographique sur le graphique de répartition géographique (Stocks/Bonds niveau 1), un tableau remplace les deux graphiques et liste les actifs de la classe dont le champ `geography` contient la zone sélectionnée. Un bouton retour permet de revenir aux deux graphiques.
 
-SRS_22 Lorsque l'utilisateur sélectionne un secteur économique sur le graphique de répartition par secteur (Stocks/Bonds niveau 1), un tableau remplace les deux graphiques et liste les actifs de la classe appartenant à ce secteur. Un bouton retour permet de revenir aux deux graphiques.
+SRS_22 Lorsque l'utilisateur sélectionne un secteur économique sur le graphique de répartition par secteur (Stocks/Bonds niveau 1), un tableau remplace les deux graphiques et liste les actifs de la classe appartenant à ce secteur. Un actif peut être réparti sur plusieurs secteurs (`Secteur : X% - …`) : sa valeur est alors ventilée au prorata dans le graphique. Un bouton retour permet de revenir aux deux graphiques.
 
 SRS_23 Les sélections zone géographique et secteur économique sont mutuellement exclusives — en sélectionner une efface l'autre.
 
@@ -93,7 +93,7 @@ SRS_29 Tout le dashboard est protégé par un mot de passe unique : tant qu'il n
 
 #### Coefficient géographique
 
-SRS_30 Dans le tableau des actifs d'une zone géographique (SRS_21), la colonne « coefficient de zone » affiche pour chaque actif la part de sa valeur allouée à cette zone ; le total du tableau est pondéré par ces coefficients
+SRS_30 Dans le tableau des actifs d'une zone géographique (SRS_21), la colonne « coefficient de zone » affiche pour chaque actif la part de sa valeur allouée à cette zone ; le total du tableau est pondéré par ces coefficients. Il en va de même pour la colonne « coefficient de secteur » dans le tableau des actifs d'un secteur (SRS_22)
 
 #### Synchronisation manuelle
 
