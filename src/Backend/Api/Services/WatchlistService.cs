@@ -24,6 +24,8 @@ internal sealed class WatchlistService : IWatchlistService
         _logger       = logger;
     }
 
+    public void InvalidateCache() => _cache.Remove(CacheKey);
+
     // The watchlist only changes when the daily ETL rewrites it, so a few minutes of caching spares
     // the Sheets quota without making an edit noticeably stale for an MCP client.
     public async Task<IReadOnlyList<WatchlistItemDto>> GetAllAsync(CancellationToken ct = default)

@@ -11,14 +11,16 @@ internal sealed class SyncService : ISyncService
     private readonly IConfiguration _configuration;
     private readonly IAssetsService _assetsService;
     private readonly ISnapshotService _snapshotService;
+    private readonly IWatchlistService _watchlistService;
     private readonly ILogger<SyncService> _logger;
 
-    public SyncService(HttpClient httpClient, IConfiguration configuration, IAssetsService assetsService, ISnapshotService snapshotService, ILogger<SyncService> logger)
+    public SyncService(HttpClient httpClient, IConfiguration configuration, IAssetsService assetsService, ISnapshotService snapshotService, IWatchlistService watchlistService, ILogger<SyncService> logger)
     {
         _httpClient      = httpClient;
         _configuration   = configuration;
         _assetsService   = assetsService;
         _snapshotService = snapshotService;
+        _watchlistService = watchlistService;
         _logger          = logger;
     }
 
@@ -61,6 +63,7 @@ internal sealed class SyncService : ISyncService
             // Only this instance's memory is cleared: another instance would serve its copy until the copy expires.
             _assetsService.InvalidateCache();
             _snapshotService.InvalidateCache();
+            _watchlistService.InvalidateCache();
 
             return new SyncResultDto(true, payload.AddedCount, null);
         }

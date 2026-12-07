@@ -94,4 +94,17 @@ public class WatchlistServiceTests
 
         mock.Verify(s => s.GetRangeAsync("Watchlist", It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task InvalidateCache_AfterARead_MakesTheNextReadHitTheSheet()
+    {
+        var mock = MockWatchlistSheet(["Hermes", "FR0000052292"]);
+        var service = CreateService(mock);
+        await service.GetAllAsync();
+
+        service.InvalidateCache();
+        await service.GetAllAsync();
+
+        mock.Verify(s => s.GetRangeAsync("Watchlist", It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
 }
