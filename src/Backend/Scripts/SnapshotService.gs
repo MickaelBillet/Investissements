@@ -86,6 +86,13 @@ function snapshotQuotidien() {
   // --- Step 1: sync current values from source sheet ---
   syncCurrentTotal();
 
+  // --- Step 1b: sync the watchlist — isolated so a failure never blocks today's snapshot ---
+  try {
+    syncWatchlist();
+  } catch (e) {
+    Logger.log("❌ Watchlist sync failed: " + e);
+  }
+
   // --- Step 2: compute aggregates from Assets sheet ---
   const rows           = getAssetsData();
   const netPurchases   = Math.round(resultSheet.getRange(NET_PURCHASES).getValue() * 100) / 100;

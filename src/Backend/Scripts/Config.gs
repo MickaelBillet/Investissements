@@ -16,6 +16,10 @@ const SMART_CASH_MINTOS ="B72";
 
 // --- SOURCE - Sheet name
 const SOURCE_RESULTS = "Bilan";
+const SOURCE_WATCHLIST = "Watchlist";
+
+// --- SOURCE - Watchlist sheet column (0-based) ---
+const COL_SOURCE_WL_NAME = 0; // A — names start at row 2, no ISIN in the source
 
 // --- SOURCE - Column
 const COL_SOURCE_ASSETS = 13;
@@ -32,6 +36,11 @@ const SHEET_ASSET_CLASS  = "AssetClass";
 const SHEET_ASSET_TYPE   = "AssetType";
 const SHEET_SUPPORT_TYPE = "SupportType";
 const SHEET_SUPPORT      = "Support";
+const SHEET_WATCHLIST    = "Watchlist";
+
+// --- Watchlist sheet column indexes (0-based) — layout read by the Api (SheetMappers) ---
+const COL_WL_NAME = 0; // A
+const COL_WL_ISIN = 1; // B — filled manually, preserved by the ETL
 
 // --- Assets sheet column indexes (0-based) ---
 const COL_ID              = 0;  // A

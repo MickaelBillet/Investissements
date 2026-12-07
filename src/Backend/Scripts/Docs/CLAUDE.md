@@ -7,7 +7,7 @@
 Les Scripts s'exécutent exclusivement dans l'**éditeur Google Apps Script** (script.google.com) — aucune commande de build locale.
 
 Trois responsabilités :
-- **ETL quotidien** (trigger 06h00) : synchroniser les valeurs courantes depuis le Bilan (SOURCE), créer les actifs nouvellement apparus, calculer et appender un snapshot dans la feuille historique (DEST)
+- **ETL quotidien** (trigger 06h00) : synchroniser les valeurs courantes depuis le Bilan (SOURCE), créer les actifs nouvellement apparus, recopier la watchlist, calculer et appender un snapshot dans la feuille historique (DEST)
 - **Rapport hebdomadaire** (trigger lundi 08h00) : email HTML récapitulatif
 - **Synchronisation manuelle** (`SyncWebApp.gs`) : unique point d'entrée HTTP (`doGet`), protégé par clé secrète, qui relance `snapshotQuotidien()` à la demande du bouton « Synchroniser » du dashboard
 
@@ -22,6 +22,7 @@ Le dashboard (Api Azure Functions) **lit** le Sheet `InvestData` directement via
 | `Config.gs` | Constantes partagées : IDs des feuilles, index de colonnes, enumerations |
 | `Router.gs` | Helpers partagés lus par l'ETL et le rapport hebdo : `getAssetsData()`, `getPortfolioTotal()`, `aggregateGroup()`, `getReferenceIds()`, `groupBy()`, `sumColumn()` |
 | `SyncData.gs` | ETL : `syncCurrentTotal()` — synchronise les colonnes J–N de l'onglet Asset (risque, achats, ventes, dividendes, valeur actuelle) depuis le Bilan, puis crée les actifs manquants (`getExistingAssetNames`, `getNextAssetId`, `findNewAssetsToAdd`, `buildNewAssetRow`, `sendNewAssetsAlertEmail`) |
+| `WatchlistSync.gs` | ETL : `syncWatchlist()` — remplace l'onglet `Watchlist` (DEST) par les noms de l'onglet `Watchlist` du source (colonne A, dès la ligne 2) en conservant les ISIN déjà saisis (`readSourceWatchlistNames`, `getExistingIsinsByName`, `buildWatchlistRows`) |
 | `SyncWebApp.gs` | Web App HTTP minimal : `doGet(e)` compare `?key=` à la Script Property `SYNC_SECRET_KEY` puis exécute `snapshotQuotidien()` ; réponse JSON `{success, addedCount}` ou `{success:false, error}` |
 | `SnapshotService.gs` | ETL : `snapshotQuotidien()` — calcule et appende un snapshot quotidien ; `handleSnapshot("getHistory", ...)` utilisé par le rapport hebdo |
 | `StockValueService.gs` | Récupère les prix des ETF de référence via `GOOGLEFINANCE` (cellule temporaire) |
@@ -58,6 +59,7 @@ Appelé automatiquement à 06h00 via le déclencheur créé par `creerDeclencheu
 
 ```
 1. syncCurrentTotal()    → met à jour les colonnes J–N de l'onglet Asset (DEST) et crée les actifs manquants
+1b. syncWatchlist()      → recopie la watchlist du source vers l'onglet Watchlist (DEST) — try/catch, n'empêche jamais le snapshot
 2. getAssetsData()       → lit toutes les lignes valides de l'onglet Asset
 3. resultSheet C49 (NET_PURCHASES)   → netCapital     (capital net réellement engagé, lu depuis le Bilan)
 4. resultSheet F70 (TOTAL_PURCHASES) → totalPurchases (lu directement depuis le Bilan)
@@ -74,6 +76,9 @@ Les références de cellules sont des constantes de `Config.gs` : **toute insert
 
 ### Création automatique des actifs
 Après la synchro des valeurs, toute ligne du Bilan absente de l'onglet Asset est ajoutée **si sa valeur actuelle est strictement positive** (nombre > 0). `COL_ID` = max des IDs + 1 (coercés avec `Number()`, car certains sont saisis en texte), écrit en format texte `@`. Les colonnes de classification (AssetClass, SupportType, Support, AssetType, Sector, Geography) sont posées à `"Not Defined"` et `sendNewAssetsAlertEmail()` prévient `REPORT_EMAIL` pour qu'on les complète à la main. Les lignes `"Not Defined"` sont ignorées partout ailleurs.
+
+### Synchronisation de la watchlist (`WatchlistSync.gs`)
+Le source (onglet `Watchlist`, colonne A) fait foi : l'onglet `Watchlist` de DEST est vidé puis réécrit (noms trimés, dédoublonnés, dans l'ordre du source). Le source n'a pas d'ISIN : la colonne B de DEST, saisie à la main, est conservée par correspondance de nom ; une nouvelle valeur arrive avec un ISIN vide. Si l'un des deux onglets est introuvable, rien n'est modifié.
 
 ### Synchronisation manuelle (`SyncWebApp.gs`)
 `doGet` renvoie `{success:false, error:"Unauthorized"}` si la clé est absente ou fausse, sinon exécute `snapshotQuotidien()` (ETL complet, identique au trigger de 06h00). `addedCount` vaut toujours 0 aujourd'hui : `snapshotQuotidien()` ne retourne pas de valeur.
@@ -105,7 +110,7 @@ Si un nouveau besoin de lecture apparaît côté rapport hebdo, ajouter l'action
 
 ## 7. Tests (`Test.gs`)
 
-Pas de framework : fonctions `test*` à lancer dans l'éditeur. Disponibles : `testSnapshotGetHistory`, `testAssetClassGetDistribution`, `testSupportTypeGetDistribution`, `testAssetGetDistributionByRisk`, `testRapportHebdomadaire`, `testGetNextAssetId`, `testFindNewAssetsToAdd`, `testBuildNewAssetRow`, `testBuildSnapshotRow`. Ajouter une fonction de test pour toute nouvelle fonction ou action.
+Pas de framework : fonctions `test*` à lancer dans l'éditeur. Disponibles : `testSnapshotGetHistory`, `testAssetClassGetDistribution`, `testSupportTypeGetDistribution`, `testAssetGetDistributionByRisk`, `testRapportHebdomadaire`, `testGetNextAssetId`, `testFindNewAssetsToAdd`, `testBuildNewAssetRow`, `testBuildSnapshotRow`, `testReadSourceWatchlistNames`, `testBuildWatchlistRows`. Ajouter une fonction de test pour toute nouvelle fonction ou action.
 
 ---
 
