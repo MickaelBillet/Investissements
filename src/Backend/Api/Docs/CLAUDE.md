@@ -230,7 +230,7 @@ Le dashboard déclenche plusieurs services en parallèle au chargement (`Task.Wh
 
 À reproduire pour tout nouvel appel Sheets partagé par plusieurs services invoqués en parallèle.
 
-**Invalidation :** après une synchronisation réussie, `SyncService` appelle `IAssetsService.InvalidateCache()` et `ISnapshotService.InvalidateCache()`, pour que le rechargement du Client lise ce que l'ETL vient d'écrire. La référence `AssetType` et la watchlist restent en cache : l'ETL ne les écrit pas. **Limite :** `IMemoryCache` est propre à chaque instance de l'Api. Si plusieurs instances tournent, seule celle qui a traité la synchronisation est vidée ; les autres servent leur copie jusqu'à expiration (30 s, ou 5 min pour l'historique).
+**Invalidation :** après une synchronisation réussie, `SyncService` appelle `IAssetsService.InvalidateCache()`, `ISnapshotService.InvalidateCache()` et `IWatchlistService.InvalidateCache()`, pour que le rechargement du Client (et le MCP `get_watchlist`) lise ce que l'ETL vient d'écrire. Seule la référence `AssetType` reste en cache : l'ETL ne l'écrit pas. **Limite :** `IMemoryCache` est propre à chaque instance de l'Api. Si plusieurs instances tournent, seule celle qui a traité la synchronisation est vidée ; les autres servent leur copie jusqu'à expiration (30 s, ou 5 min pour l'historique).
 
 ---
 
