@@ -70,7 +70,7 @@ src/Backend/Api/
 │   ├── SectorService.cs           # Répartition sectorielle (secteur simple = 100 %, ou ventilation pondérée via SectorParser)
 │   ├── SnapshotService.cs
 │   ├── SyncService.cs             # Appelle le Web App Apps Script (HttpClient typé, timeout 100 s)
-│   ├── WatchlistService.cs        # Lit l'onglet Watchlist (Name, ISIN), cache 5 min
+│   ├── WatchlistService.cs        # Lit l'onglet Watchlist (Name, ISIN), alimenté par l'ETL Apps Script, cache 5 min
 │   ├── WebSearchService.cs        # Appelle l'API Tavily avec WEB_SEARCH_API_KEY (HttpClient typé, timeout 30 s)
 │   └── Mcp/
 │       └── McpService.cs          # Handler JSON-RPC — route vers les services

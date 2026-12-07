@@ -1,8 +1,8 @@
 # SPECS.md — Scripts Google Apps Script
 
 **Statut :** Implémenté
-**Version :** 2.1 — lecture directe du Sheet par l'Api ; Web App HTTP réduit à la synchronisation manuelle ; création automatique des actifs
-**Date :** 2026-10-05
+**Version :** 2.2 — synchronisation de la watchlist depuis le source
+**Date :** 2026-12-07
 
 ---
 
@@ -10,7 +10,7 @@
 
 L'Api Azure Functions lit le Google Sheet `InvestData` (`DEST_ID`) directement via l'API Google Sheets officielle, avec un compte de service (voir `src/Backend/Api/Docs/CLAUDE.md`). Les fichiers `.gs` couvrent trois responsabilités ; seule la troisième est atteignable par HTTP :
 
-- **ETL quotidien** (`SnapshotService.gs` : `snapshotQuotidien()`, `SyncData.gs` : `syncCurrentTotal()`) — synchronise les valeurs courantes depuis le Bilan (SOURCE) et appende un snapshot dans la feuille historique (DEST), tous les jours à 06h00.
+- **ETL quotidien** (`SnapshotService.gs` : `snapshotQuotidien()`, `SyncData.gs` : `syncCurrentTotal()`, `WatchlistSync.gs` : `syncWatchlist()`) — synchronise les valeurs courantes depuis le Bilan (SOURCE), recopie la watchlist et appende un snapshot dans la feuille historique (DEST), tous les jours à 06h00.
 - **Rapport hebdomadaire** (`WeeklyReportService.gs` : `rapportHebdomadaire()`) — envoie un email HTML récapitulatif chaque lundi à 08h00. Réutilise en interne les handlers `handleSnapshot`, `handleAssetClass`, `handleSupportType`, `handleAsset` (appel de fonction direct, pas HTTP).
 - **Synchronisation manuelle** (`SyncWebApp.gs` : `doGet`) — relance `snapshotQuotidien()` à la demande du bouton « Synchroniser » du dashboard (voir §2.2).
 
@@ -24,6 +24,7 @@ Appelé automatiquement à 06h00 via le déclencheur créé par `creerDeclencheu
 
 ```
 1. syncCurrentTotal()    → met à jour les colonnes J–N de l'onglet Asset (DEST), puis crée les actifs manquants (§2.3)
+1b. syncWatchlist()      → recopie la watchlist du source vers DEST (§2.4) ; une erreur est journalisée sans bloquer le snapshot
 2. getAssetsData()       → lit toutes les lignes valides de l'onglet Asset
 3. resultSheet C49 (NET_PURCHASES)   → netCapital     (capital net réellement engagé, lu depuis le Bilan)
 4. resultSheet F70 (TOTAL_PURCHASES) → totalPurchases (lu directement depuis le Bilan)
@@ -59,6 +60,17 @@ La clé est la Script Property `SYNC_SECRET_KEY` (jamais commitée). Seul appela
 | Identifiant | max(`COL_ID`) + 1, écrit en texte |
 | Colonnes de classification | `"Not Defined"` (AssetClass, SupportType, Support, AssetType, Sector, Geography) |
 | Alerte | Email à `REPORT_EMAIL` listant les nouveaux actifs, à classer manuellement |
+
+### 2.4 Synchronisation de la watchlist (`WatchlistSync.gs`)
+
+| Règle | Détail |
+|---|---|
+| Source | Sheet SOURCE, onglet `Watchlist` (`SOURCE_WATCHLIST`), colonne A, à partir de la ligne 2 |
+| Destination | Sheet DEST, onglet `Watchlist` (`SHEET_WATCHLIST`) : A = Name, B = ISIN — format lu par l'Api (`WatchlistService`) |
+| Mode | Remplacement complet : une valeur retirée du source disparaît de DEST |
+| Noms | Trimés, cellules vides ignorées, dédoublonnés, ordre du source conservé |
+| ISIN | Absent du source : l'ISIN saisi à la main dans DEST est conservé par nom ; vide pour une nouvelle valeur |
+| Onglet introuvable | Aucune écriture (DEST n'est pas vidé), message dans les Logs |
 
 ---
 

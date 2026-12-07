@@ -102,3 +102,34 @@ function testBuildSnapshotRow() {
   const rowNoNetCapital = ["2026-05-06", "", 42.20, 87.35, 65000.00, 83200.00, 1300.00];
   Logger.log("noNetCapital: " + JSON.stringify(buildSnapshotRow(rowNoNetCapital)));
 }
+
+function testReadSourceWatchlistNames() {
+  // Header + blank cell + padded name + duplicate: the header and the blank
+  // cell are dropped, the padded name is trimmed, the duplicate is kept once.
+  const sourceData = [
+    ["Nom"],
+    ["Novo Nordisk"],
+    [""],
+    ["  ASML  "],
+    ["Novo Nordisk"]
+  ];
+
+  Logger.log(JSON.stringify(readSourceWatchlistNames(sourceData)));
+  // Expected: ["Novo Nordisk","ASML"]
+}
+
+function testBuildWatchlistRows() {
+  // "ASML" keeps its hand-entered ISIN, "Hermès" is new (empty ISIN),
+  // "LVMH" was removed from the source and must not appear.
+  const destData = [
+    ["Name", "ISIN"],
+    ["ASML", "NL0010273215"],
+    ["LVMH", "FR0000121014"]
+  ];
+
+  const isinsByName = getExistingIsinsByName(destData);
+  const rows        = buildWatchlistRows(["ASML", "Hermès"], isinsByName);
+
+  Logger.log(JSON.stringify(rows));
+  // Expected: [["ASML","NL0010273215"],["Hermès",""]]
+}
