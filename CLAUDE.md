@@ -403,7 +403,7 @@ jobs:
 
 | Secret | Stockage | Accessible par |
 |---|---|---|
-| `AZURE_STATIC_WEB_APPS_API_TOKEN_WHITE_CLIFF_055F3F803` | GitHub Secrets | GitHub Actions uniquement |
+| `AZURE_STATIC_WEB_APPS_API_TOKEN_WHITE_CLIFF_055F3F803` | GitHub Secrets | GitHub Actions uniquement. Depuis le 2026-12-14, il contient le jeton de la ressource `InvestmentApp` : son nom rappelle l'ancienne ressource, supprimée (§14.5) |
 | `GOOGLE_SHEET_ID` | Azure Function App Settings | Azure Function uniquement |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Azure Function App Settings | Azure Function uniquement |
 | `GOOGLE_SERVICE_ACCOUNT_KEY` | Azure Function App Settings | Azure Function uniquement |
@@ -426,6 +426,7 @@ jobs:
 |-------|----------|---------------------------------|
 | CNAME | `invest` | `<nom-app>.azurestaticapps.net` |
 
+- Ressource Azure : Static Web App `InvestmentApp` (groupe `InvestmentRG`, plan Free, West Europe), depuis le 2026-12-14 (§14.5).
 - Le certificat TLS/SSL est provisionné automatiquement par Azure (Let's Encrypt) après validation du CNAME.
 - Validation dans Azure Portal : Static Web Apps → Custom domains → Add → coller `invest.zapto.fr` → valider après propagation DNS (< 30 min).
 
@@ -609,6 +610,7 @@ Après avoir appliqué des modifications, s'arrêter et attendre. Ne commiter qu
 - **CI :** `Investissements.slnx` est restauré sur le runner **Ubuntu** : ne jamais y ajouter un projet MAUI Windows (la restauration casserait). Les projets MAUI et leurs tests vivent dans `Investissements.Maui.slnx`, et le workflow cible explicitement `Investissements.slnx` (deux `.slnx` à la racine rendraient un `restore` sans argument ambigu). `AgentAI.Core` reste dans la solution MAUI : le CI ne le construit donc pas et ne le teste pas. Lancer `Maui.Tests` en local avant toute PR.
 - **Incohérence de version .NET :** l'ancienne note du pipeline (§8.4) disait « Api net8.0 » (build Oryx des managed functions), mais `src/Backend/Api/InvestissementsDashboard.Api.csproj` cible actuellement **net9.0**. La liste officielle des runtimes des fonctions managées s'arrête à .NET 8 (peut être obsolète). Vérifier que le déploiement actuel est cohérent avant d'y toucher.
 - **Panne de l'Api après un déploiement réussi (2026-11-05, cause non établie) :** le pipeline annonce un succès, le site répond, mais tout `/api` renvoie 500 `Backend call failure` après 45 s, ou 503, même sans mot de passe. Constaté avec le #172 sur l'image `ubuntu-latest` `20261101.186` (deux lancements), pas avec le #170 ni le #171 sur `20261025.179` (trois lancements). Le #172 ne touche pas l'Api, et le même code répond sur `ubuntu-24.04` (image `20261101.360`, un seul essai, le 2026-11-05) : le soupçon porte sur l'image Ubuntu 26.04, sans preuve ni mécanisme connu. Ne pas revenir à `ubuntu-latest` sans test, et retester Ubuntu 26.04 avant le retrait d'`ubuntu-24.04`. Après tout déploiement, vérifier que `GET /api/auth/verify` sans mot de passe répond 401. L'écran de connexion l'annonce par « Service indisponible » : ne pas changer le mot de passe pour autant.
+- **Déploiement bloqué sur « Uploading » (2026-12-14, cause côté Azure non établie) :** le pipeline compile, envoie les fichiers, puis attend jusqu'à « Upload Timed Out ». L'environnement de production reste sur `Uploading` (`az staticwebapp environment list`), et le redéploiement d'un commit déjà en ligne se bloque aussi : le code n'y est pour rien. Sans plan de support payant, Microsoft n'offre aucun recours, et aucune commande ne débloque la ressource sans supprimer la production. Remède appliqué : nouvelle Static Web App, App Settings recopiés par `az rest` (`listAppSettings` puis `PUT config/appsettings`, sans afficher les valeurs), jeton enregistré dans le secret GitHub avec `gh secret set --body` (un pipe PowerShell 5.1 corrompt le jeton : « deployment_token provided was invalid »), CNAME basculé chez Ionos, domaine rattaché, ancienne ressource supprimée. Le domaine a été coupé une dizaine de minutes : le temps qu'Azure diffuse le certificat de la nouvelle ressource.
 - **PR empilées :** ne pousser sur une PR qu'après avoir vérifié qu'elle est encore ouverte, et ne fusionner une PR empilée qu'une fois reciblée sur `main`. Un commit a déjà manqué `main` ainsi, d'où un 404 en production sur `/api/agents/config`.
 - **Ordre de déploiement :** ce que MAUI attend de l'Api doit être fusionné et déployé avant d'utiliser la nouvelle version de MAUI.
 - **Tests (§12) :** la bibliothèque `AgentAI.Core` et le projet MAUI sont soumis à la règle (xUnit + Moq ; bunit pour les composants). La décision « pas de projet de test » prise pour la console `AgentAI` ne s'applique pas ici.
