@@ -1,14 +1,14 @@
 # SPECS.md — Api (Azure Functions)
 
 **Statut :** Implémenté  
-**Version :** 2.6 — le cache des actifs et des snapshots est vidé après une synchronisation réussie
-**Date :** 2026-11-02
+**Version :** 2.7 — évaluations d'actions (classement, historique, archivage, outils MCP d'écriture et de lecture)
+**Date :** 2026-12-14
 
 ---
 
 ## 1. Vue d'ensemble
 
-L'Api expose 18 routes HTTP : 13 endpoints REST de lecture, `GET /api/agents/config` (configuration des agents MAUI), `GET /api/auth/verify` (test du mot de passe), `POST /api/sync` (synchronisation manuelle), `POST /api/websearch` (recherche web pour les agents de l'application MAUI) et 1 endpoint MCP. Toutes, sauf `mcp`, exigent le header `x-dashboard-password` (voir `src/Backend/Api/Docs/CLAUDE.md` §6) et répondent `401` sinon. Les endpoints REST lisent le Google Sheet directement via `IGoogleSheetsClient` (projet `src/Backend/GoogleSheets/`) — `AssetsService` et `SnapshotService` lisent les onglets `Asset`/`Snapshot`/`AssetType` puis mappent via `SheetMappers` (sauf `PortfolioMetricsFunction` et `BondScheduleFunction` qui composent/agrègent depuis ces mêmes services). Les endpoints sont joignables par le proxy d'Azure Static Web Apps : les endpoints REST sont consommés par le dashboard (site et application MAUI), l'endpoint MCP par les assistants IA (Claude Code, Claude Desktop, Claude Web) et les agents MAUI.
+L'Api expose 21 routes HTTP : 13 endpoints REST de lecture, 3 routes d'évaluations d'actions (`GET /api/evaluations`, `GET` et `DELETE /api/evaluations/{isin}`), `GET /api/agents/config` (configuration des agents MAUI), `GET /api/auth/verify` (test du mot de passe), `POST /api/sync` (synchronisation manuelle), `POST /api/websearch` (recherche web pour les agents de l'application MAUI) et 1 endpoint MCP. Toutes, sauf `mcp`, exigent le header `x-dashboard-password` (voir `src/Backend/Api/Docs/CLAUDE.md` §6) et répondent `401` sinon. Les endpoints REST lisent le Google Sheet directement via `IGoogleSheetsClient` (projet `src/Backend/GoogleSheets/`) — `AssetsService` et `SnapshotService` lisent les onglets `Asset`/`Snapshot`/`AssetType` puis mappent via `SheetMappers` (sauf `PortfolioMetricsFunction` et `BondScheduleFunction` qui composent/agrègent depuis ces mêmes services). Les endpoints sont joignables par le proxy d'Azure Static Web Apps : les endpoints REST sont consommés par le dashboard (site et application MAUI), l'endpoint MCP par les assistants IA (Claude Code, Claude Desktop, Claude Web) et les agents MAUI.
 
 `AssetsService.GetAllAsync` et `SnapshotService.GetLastAsync` sont mis en cache (single-flight, TTL 30s) — voir `src/Backend/Api/Docs/CLAUDE.md` §8.
 
@@ -361,6 +361,12 @@ Endpoint MCP (Model Context Protocol) — JSON-RPC 2.0. Permet à Claude Code d'
 | `get_snapshot_history` | — | `ISnapshotService.GetHistoryAsync` |
 | `get_geography_distribution` | `assetClass` (`Stocks`\|`Bonds`) | `IGeographyService.GetDistributionAsync` |
 | `get_watchlist` | — | `IWatchlistService.GetAllAsync` — liste `{ name, isin }` de l'onglet `Watchlist` (lignes sans nom ignorées) |
+| `get_stock_evaluations` | `verdict` (`Go`\|`NoGo`), `inPortfolio`, `inWatchlist`, `includeDetails` (booléens, tous facultatifs) | `IStockEvaluationService.GetRankingAsync` — classement (§2.17) ; `includeDetails` ajoute `details`, sans le rapport complet |
+| `save_stock_evaluation` | évaluation (§2.18) | `IStockEvaluationService.SaveAsync` — **seul outil qui écrit** |
+
+Chaque outil porte `annotations` : `{ "readOnlyHint": true }`, sauf `save_stock_evaluation` (`{ "readOnlyHint": false, "destructiveHint": false }`).
+
+Une entrée refusée par `save_stock_evaluation` n'est pas une erreur JSON-RPC : la réponse est un résultat d'outil `{ "content": [ { "type": "text", "text": "Évaluation refusée, rien n'a été enregistré :\n- …" } ], "isError": true }`, pour que le modèle lise la liste des problèmes et corrige son appel.
 
 **Codes d'erreur JSON-RPC :**
 
@@ -426,7 +432,7 @@ En local : définir `MCP_API_KEY` dans `local.settings.json` (gitignorée) ou da
 
 ### 2.12 `POST /api/sync`
 
-Déclenche la synchronisation manuelle : l'Api appelle le Web App Apps Script (`src/Backend/Scripts/SyncWebApp.gs`) qui exécute `snapshotQuotidien()` — même ETL que le trigger de 06h00, ligne `Snapshot` du jour incluse (le KPI « Capital net engagé » est donc à jour immédiatement). Le compte de service Azure reste lecteur seul ; seul Apps Script écrit. En cas de succès, l'Api vide son cache des actifs et des snapshots : les lectures suivantes renvoient les nouvelles valeurs (limite en cas de plusieurs instances : `src/Backend/Api/Docs/CLAUDE.md` §8).
+Déclenche la synchronisation manuelle : l'Api appelle le Web App Apps Script (`src/Backend/Scripts/SyncWebApp.gs`) qui exécute `snapshotQuotidien()` — même ETL que le trigger de 06h00, ligne `Snapshot` du jour incluse (le KPI « Capital net engagé » est donc à jour immédiatement). Les données du portefeuille restent écrites par Apps Script seul (le compte de service Azure n'écrit que `StockEvaluations`, §2.18). En cas de succès, l'Api vide son cache des actifs et des snapshots : les lectures suivantes renvoient les nouvelles valeurs (limite en cas de plusieurs instances : `src/Backend/Api/Docs/CLAUDE.md` §8).
 
 **Requête :** aucun corps. **Réponse `200`** (toujours, y compris en cas d'échec fonctionnel) :
 ```json
@@ -496,6 +502,70 @@ Valeurs suivies sans être détenues (onglet `Watchlist`, cache de 5 min), lues 
 
 ---
 
+### 2.17 `GET /api/evaluations`
+
+Classement des actions évaluées (onglet `StockEvaluations`, colonnes dans `CLAUDE.md` racine §6.3quater), cache de 5 min vidé à chaque écriture. Protégée par le mot de passe du dashboard. Même service que l'outil MCP `get_stock_evaluations`.
+
+**Réponse :** `EvaluationRankingRow[]`, une ligne par ISIN ayant au moins une évaluation non archivée :
+
+```json
+[
+  {
+    "isin": "GB00BD3VFW73", "ticker": "CTEC", "name": "Convatec Group plc", "country": "Royaume-Uni",
+    "sector": "Healthcare", "capSize": "Large", "envelope": "CTO", "type": "Moat",
+    "evaluationDate": "2026-12-12", "score": 46, "scoreMax": 90, "verdict": "NoGo",
+    "entryPrice": 215, "currency": "GBX", "summary": "…",
+    "previousScore": 50, "previousEvaluationDate": "2026-06-01",
+    "inPortfolio": false, "inWatchlist": true, "details": null
+  }
+]
+```
+
+- Dernière évaluation : date la plus récente ; à date égale, la ligne écrite en dernier.
+- `previousScore` / `previousEvaluationDate` : évaluation non archivée précédente du même ISIN et du même `type`, sinon `null`.
+- `inPortfolio` : un actif de `Asset` a cet ISIN et `currentTotal > 0`. `inWatchlist` : une ligne de `Watchlist` a le même nom normalisé (accents, casse, ponctuation et formes juridiques `ab`, `sa`, `se`, `plc`, `group`, `groupe`, `oyj`, `ag`, `nv`, `inc`, `corp`, `ltd`, `spa` ignorés) ; l'ISIN de la watchlist n'est pas lu. Aucun des deux n'est stocké.
+- Tri : `score` décroissant, puis `evaluationDate` décroissante.
+- `details` vaut toujours `null` ici (il n'est rempli que par `get_stock_evaluations` avec `includeDetails`).
+- `500` sur exception inattendue.
+
+### 2.18 `GET /api/evaluations/{isin}`
+
+Historique complet d'un ISIN (casse indifférente), archivées comprises, de la plus récente à la plus ancienne. **Réponse :** `StockEvaluation[]`, avec `details` (`MoatDetails` désérialisé, `null` si le JSON de la cellule est invalide) et `reportMarkdown`.
+
+```json
+{
+  "evaluationId": "3f2c…", "isin": "GB00BD3VFW73", "…": "…", "isArchived": false,
+  "details": {
+    "criteria": { "switchingCost": { "score": 8, "comment": "…", "partialData": false }, "…": {} },
+    "decorrelation": "…",
+    "valuation": { "price": 278, "per": 19, "evEbitda": 12, "entryPrice": 215 },
+    "catalysts": ["…"], "counterThesis": ["…"]
+  },
+  "reportMarkdown": "# …"
+}
+```
+
+| Cas | Code |
+|---|---|
+| ISIN invalide (format ou clé de contrôle) | `400` |
+| Aucune évaluation pour cet ISIN | `404` |
+| Exception inattendue | `500` |
+
+**Entrée de `save_stock_evaluation`** (arguments MCP) : `isin`, `ticker`, `name`, `country`, `sector`, `capSize` (`Small`/`Mid`/`Large`), `envelope` (`PEA`/`CTO`), `type` (`Moat`), `evaluationDate` (facultative, `yyyy-MM-dd`, défaut : aujourd'hui, jamais dans le futur), `score`, `scoreMax` (facultatif, 90), `verdict` (`Go`/`NoGo`), `entryPrice`, `currency`, `summary`, et `details` : `criteria` (les 9 clés `switchingCost`, `pricingPower`, `growthNature`, `guidanceTrack`, `competition`, `revenueGrowth7`, `freeCashFlow`, `roe15`, `netDebtEbitda2`, chacune `{ score 0–10, comment, partialData }`), `decorrelation`, `valuation`, `catalysts`, `counterThesis`, `reportMarkdown`. Obligatoires : `isin`, `name`, `capSize`, `envelope`, `type`, `score`, `verdict`, `summary`, `details.criteria`. Le rapport est rangé dans sa propre colonne ; le reste de `details` dans `DetailsJson`. Chaque cellule fait au plus 50 000 caractères. Une action archivée qui est enregistrée de nouveau voit toutes ses lignes désarchivées. Réponse en succès : `{ evaluationId, isin, name, evaluationDate, score, scoreMax, verdict }`.
+
+### 2.19 `DELETE /api/evaluations/{isin}`
+
+Retire l'action du classement : `IsArchived = TRUE` sur toutes ses lignes. Rien n'est supprimé, et l'historique reste lisible par §2.18.
+
+| Cas | Code |
+|---|---|
+| Au moins une ligne trouvée (déjà archivée ou non) | `204` |
+| ISIN invalide | `400` |
+| Aucune évaluation pour cet ISIN | `404` |
+| Exception inattendue (dont écriture refusée par Google) | `500` |
+
+---
+
 ## 3. Codes de réponse
 
 | Code | Cas |
@@ -529,6 +599,10 @@ Les DTOs sont définis dans le projet `Shared` et partagés avec le Blazor WASM.
 | `WatchlistItemDto` | `src/Common/Shared/Models/WatchlistItemDto.cs` | name, isin |
 | `WebSearchRequestDto` | `src/Common/Shared/Models/WebSearchDto.cs` | query, topic (`WebSearchTopic`), timeRange (`WebSearchTimeRange`) — enums sérialisés en noms |
 | `WebSearchResultDto` | `src/Common/Shared/Models/WebSearchDto.cs` | title, url, content, publishedDate? |
+| `StockEvaluation` | `src/Common/Shared/Models/Evaluations/StockEvaluation.cs` | evaluationId, isin, ticker, name, country, sector, capSize, envelope, type, evaluationDate, score, scoreMax, verdict, entryPrice?, currency?, summary, isArchived, details?, reportMarkdown? |
+| `EvaluationRankingRow` | `src/Common/Shared/Models/Evaluations/EvaluationRankingRow.cs` | champs d'identité et de score de `StockEvaluation` (sans id ni archivage), previousScore?, previousEvaluationDate?, inPortfolio, inWatchlist, details? |
+| `MoatDetails` / `MoatCriterion` / `MoatValuation` | `src/Common/Shared/Models/Evaluations/MoatDetails.cs` | criteria (clé → score, comment, partialData), decorrelation?, valuation? (price?, per?, evEbitda?, entryPrice?), catalysts, counterThesis |
+| Enums `EvaluationType`, `MoatVerdict`, `CapSize`, `Envelope` | `src/Common/Shared/Models/Evaluations/` | sérialisés en noms (`Moat` ; `Go`/`NoGo` ; `Small`/`Mid`/`Large` ; `PEA`/`CTO`) |
 | `AggregateDto` | `src/Common/Shared/Models/AggregateDto.cs` | agrégat par groupe (name, totalPurchases?, totalSales?, dividends?, currentTotal, hasIncompleteData, unrealizedGain?, yield?, roi?, weightInGroup, weightInPortfolio) |
 
 > Les champs suffixés `?` sont nullable — `null` quand la valeur est indisponible ou non calculable.

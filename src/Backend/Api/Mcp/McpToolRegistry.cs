@@ -1,49 +1,66 @@
+using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Mcp;
 
 namespace InvestissementsDashboard.Api.Mcp;
 
 internal static class McpToolRegistry
 {
+    // Every tool reads, except save_stock_evaluation: the hint lets a client ask before a write.
+    // Declared before Tools: static fields are initialised in textual order.
+    private static readonly McpToolAnnotations ReadOnly = new(ReadOnlyHint: true);
+
     public static readonly IReadOnlyList<McpToolDefinition> Tools = BuildTools();
 
     private static IReadOnlyList<McpToolDefinition> BuildTools() =>
     [
         new("get_assets",
             "Returns all assets in the investment portfolio.",
-            NoParams()),
+            NoParams(), ReadOnly),
 
         new("get_assets_distribution",
             "Returns the portfolio distribution grouped by a given dimension.",
             EnumParam("dimension", "Grouping dimension",
-                ["assetClass", "assetType", "supportType", "support"])),
+                ["assetClass", "assetType", "supportType", "support"]), ReadOnly),
 
         new("get_etf_stocks",
             "Returns ETF/stock aggregates grouped by information category.",
-            NoParams()),
+            NoParams(), ReadOnly),
 
         new("get_portfolio_metrics",
             "Returns portfolio-level metrics: ROI on purchases, ROI on capital engaged, average risk.",
-            NoParams()),
+            NoParams(), ReadOnly),
 
         new("get_portfolio_history",
             "Returns indexed performance history comparing portfolio vs benchmarks (LifeStrategy 40, MSCI World).",
-            NoParams()),
+            NoParams(), ReadOnly),
 
         new("get_snapshot",
             "Returns the most recent portfolio snapshot.",
-            NoParams()),
+            NoParams(), ReadOnly),
 
         new("get_snapshot_history",
             "Returns the full history of daily portfolio snapshots.",
-            NoParams()),
+            NoParams(), ReadOnly),
 
         new("get_geography_distribution",
             "Returns geographic distribution of assets for a given asset class.",
-            EnumParam("assetClass", "Asset class to filter by", ["Stocks", "Bonds"])),
+            EnumParam("assetClass", "Asset class to filter by", ["Stocks", "Bonds"]), ReadOnly),
 
         new("get_watchlist",
             "Returns the watchlist: stocks being followed (name and ISIN), not held in the portfolio.",
-            NoParams()),
+            NoParams(), ReadOnly),
+
+        new("save_stock_evaluation",
+            "Saves a stock evaluation scored with the 9-point moat grid (each criterion out of 10, total out of 90, GO from 64) "
+            + "in the StockEvaluations sheet. Every save adds a row: the history is kept. Saving a stock removed from the "
+            + "ranking puts it back. If the input is refused, the result lists every problem: fix them all and call again.",
+            SaveStockEvaluationSchema(),
+            new McpToolAnnotations(ReadOnlyHint: false, DestructiveHint: false)),
+
+        new("get_stock_evaluations",
+            "Returns the ranking of evaluated stocks: one row per stock with its latest evaluation, its previous score, "
+            + "and whether it is held in the portfolio or in the watchlist. Sorted by score, then date.",
+            GetStockEvaluationsSchema(), ReadOnly),
     ];
 
     private static object NoParams() => new
@@ -61,5 +78,89 @@ internal static class McpToolRegistry
             [name] = new { type = "string", description, @enum = values }
         },
         required = new[] { name }
+    };
+
+    private static object Text(string description) => new { type = "string", description };
+
+    private static object SaveStockEvaluationSchema()
+    {
+        var criterion = new
+        {
+            type = "object",
+            properties = new Dictionary<string, object>
+            {
+                ["score"]       = new { type = "integer", minimum = 0, maximum = MoatCriteria.CriterionMax },
+                ["comment"]     = Text("Short justification of the score."),
+                ["partialData"] = new { type = "boolean", description = "True when the score rests on incomplete data." }
+            },
+            required = new[] { "score", "comment", "partialData" }
+        };
+
+        return new
+        {
+            type = "object",
+            properties = new Dictionary<string, object>
+            {
+                ["isin"]           = Text("ISIN code (12 characters, valid check digit)."),
+                ["ticker"]         = Text("Stock ticker, e.g. CTEC."),
+                ["name"]           = Text("Company name."),
+                ["country"]        = Text("Country of the company, in French (e.g. Royaume-Uni)."),
+                ["sector"]         = Text("Economic sector (e.g. Healthcare)."),
+                ["capSize"]        = new { type = "string", @enum = new[] { "Small", "Mid", "Large" } },
+                ["envelope"]       = new { type = "string", @enum = new[] { "PEA", "CTO" } },
+                ["type"]           = new { type = "string", @enum = new[] { "Moat" } },
+                ["evaluationDate"] = Text("Date of the analysis, yyyy-MM-dd. Omit for today; set it to export an older analysis."),
+                ["score"]          = new { type = "integer", minimum = 0, maximum = MoatCriteria.ScoreMax, description = "Total score." },
+                ["scoreMax"]       = new { type = "integer", @enum = new[] { MoatCriteria.ScoreMax } },
+                ["verdict"]        = new { type = "string", @enum = new[] { "Go", "NoGo" } },
+                ["entryPrice"]     = new { type = "number", description = "Target entry price." },
+                ["currency"]       = Text("Currency of the prices (e.g. EUR, USD, GBX)."),
+                ["summary"]        = Text("Summary in 2-3 lines."),
+                ["details"] = new
+                {
+                    type = "object",
+                    properties = new Dictionary<string, object>
+                    {
+                        ["criteria"] = new
+                        {
+                            type = "object",
+                            description = "The 9 criteria of the moat grid, all required.",
+                            properties = MoatCriteria.Keys.ToDictionary(k => k, _ => (object)criterion),
+                            required = MoatCriteria.Keys
+                        },
+                        ["decorrelation"] = Text("How the stock decorrelates from the portfolio."),
+                        ["valuation"] = new
+                        {
+                            type = "object",
+                            properties = new Dictionary<string, object>
+                            {
+                                ["price"]      = new { type = "number" },
+                                ["per"]        = new { type = "number" },
+                                ["evEbitda"]   = new { type = "number" },
+                                ["entryPrice"] = new { type = "number" }
+                            }
+                        },
+                        ["catalysts"]      = new { type = "array", items = new { type = "string" } },
+                        ["counterThesis"]  = new { type = "array", items = new { type = "string" } },
+                        ["reportMarkdown"] = Text("Full report in markdown, at most 50 000 characters.")
+                    },
+                    required = new[] { "criteria" }
+                }
+            },
+            required = new[] { "isin", "name", "capSize", "envelope", "type", "score", "verdict", "summary", "details" }
+        };
+    }
+
+    private static object GetStockEvaluationsSchema() => new
+    {
+        type = "object",
+        properties = new Dictionary<string, object>
+        {
+            ["verdict"]        = new { type = "string", @enum = new[] { "Go", "NoGo" }, description = "Only stocks with this verdict." },
+            ["inPortfolio"]    = new { type = "boolean", description = "Only stocks held (true) or not held (false)." },
+            ["inWatchlist"]    = new { type = "boolean", description = "Only stocks in the watchlist (true) or not (false)." },
+            ["includeDetails"] = new { type = "boolean", description = "Adds the criteria, valuation, catalysts and counter-thesis of the latest evaluation (never the full report). Default false." }
+        },
+        required = Array.Empty<string>()
     };
 }

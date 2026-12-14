@@ -11,7 +11,7 @@ Trois responsabilités :
 - **Rapport hebdomadaire** (trigger lundi 08h00) : email HTML récapitulatif
 - **Synchronisation manuelle** (`SyncWebApp.gs`) : unique point d'entrée HTTP (`doGet`), protégé par clé secrète, qui relance `snapshotQuotidien()` à la demande du bouton « Synchroniser » du dashboard
 
-Le dashboard (Api Azure Functions) **lit** le Sheet `InvestData` directement via l'API Google Sheets officielle (compte de service, lecteur seul), voir `src/Backend/Api/Docs/CLAUDE.md`. Il n'appelle ces scripts que pour la synchronisation manuelle (`POST /api/sync` → `SyncService` → `GET .../exec?key=...`).
+Le dashboard (Api Azure Functions) **lit** le Sheet `InvestData` directement via l'API Google Sheets officielle (compte de service ; il n'écrit que l'onglet `StockEvaluations`, qu'aucun script ne touche), voir `src/Backend/Api/Docs/CLAUDE.md`. Il n'appelle ces scripts que pour la synchronisation manuelle (`POST /api/sync` → `SyncService` → `GET .../exec?key=...`).
 
 ---
 

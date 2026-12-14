@@ -50,10 +50,24 @@ public sealed record McpToolsListResult(
 public sealed record McpToolDefinition(
     [property: JsonPropertyName("name")]        string Name,
     [property: JsonPropertyName("description")] string Description,
-    [property: JsonPropertyName("inputSchema")] object InputSchema);
+    [property: JsonPropertyName("inputSchema")] object InputSchema,
+    [property: JsonPropertyName("annotations")] McpToolAnnotations? Annotations = null);
 
+/// <summary>
+/// Hints that let a client tell reading tools from writing ones (for example to ask before a write). Hints only:
+/// the server enforces nothing on their basis.
+/// </summary>
+public sealed record McpToolAnnotations(
+    [property: JsonPropertyName("readOnlyHint")]    bool ReadOnlyHint,
+    [property: JsonPropertyName("destructiveHint")] bool? DestructiveHint = null);
+
+/// <param name="IsError">
+/// The tool ran but refused the input (for example a validation failure): the model reads the message and can retry,
+/// which a JSON-RPC error would hide from it.
+/// </param>
 public sealed record McpToolsCallResult(
-    [property: JsonPropertyName("content")] IReadOnlyList<McpContent> Content);
+    [property: JsonPropertyName("content")] IReadOnlyList<McpContent> Content,
+    [property: JsonPropertyName("isError")] bool? IsError = null);
 
 public sealed record McpContent(
     [property: JsonPropertyName("type")] string Type,

@@ -40,6 +40,7 @@ src/Backend/Api/
 │   ├── PortfolioMetricsFunction.cs
 │   ├── SectorFunction.cs          # GET /api/portfolio/sector/{assetClass}
 │   ├── SnapshotFunction.cs
+│   ├── StockEvaluationsFunction.cs # GET /api/evaluations, GET et DELETE /api/evaluations/{isin} — classement, historique, archivage
 │   ├── SyncFunction.cs            # POST /api/sync — déclenche la synchro manuelle (Apps Script)
 │   └── WebSearchFunction.cs       # POST /api/websearch — recherche web des agents MAUI (Tavily)
 ├── Middleware/
@@ -52,6 +53,7 @@ src/Backend/Api/
 │   ├── IPortfolioMetricsService.cs
 │   ├── ISectorService.cs
 │   ├── ISnapshotService.cs
+│   ├── IStockEvaluationService.cs # + EvaluationRankingFilter (filtres optionnels du classement)
 │   ├── ISyncService.cs
 │   ├── IWatchlistService.cs
 │   ├── IWebSearchService.cs
@@ -60,7 +62,7 @@ src/Backend/Api/
 ├── Mappers/
 │   └── SheetMappers.cs            # Fonctions pures : lignes brutes Sheets → DTOs (mapping + agrégation)
 ├── Mcp/
-│   └── McpToolRegistry.cs         # Registre statique des 9 outils MCP
+│   └── McpToolRegistry.cs         # Registre statique des 11 outils MCP (annotations readOnlyHint)
 ├── Services/
 │   ├── AgentConfigService.cs      # Lit AGENT_FOUNDRY_ENDPOINT / AGENT_FOUNDRY_MODEL (valeurs vides → null)
 │   ├── AssetsService.cs
@@ -69,11 +71,18 @@ src/Backend/Api/
 │   ├── PortfolioMetricsService.cs
 │   ├── SectorService.cs           # Répartition sectorielle (secteur simple = 100 %, ou ventilation pondérée via SectorParser)
 │   ├── SnapshotService.cs
+│   ├── StockEvaluationService.cs  # Onglet StockEvaluations : classement (jointures Asset/Watchlist), historique, enregistrement, archivage (voir §10ter)
 │   ├── SyncService.cs             # Appelle le Web App Apps Script (HttpClient typé, timeout 100 s)
 │   ├── WatchlistService.cs        # Lit l'onglet Watchlist (Name, ISIN), alimenté par l'ETL Apps Script, cache 5 min
 │   ├── WebSearchService.cs        # Appelle l'API Tavily avec WEB_SEARCH_API_KEY (HttpClient typé, timeout 30 s)
 │   └── Mcp/
 │       └── McpService.cs          # Handler JSON-RPC — route vers les services
+├── Utils/
+│   └── CompanyNameNormalizer.cs   # Clé de comparaison d'un nom de société (jointure évaluations ↔ watchlist)
+├── Validation/
+│   ├── StockEvaluationInput.cs    # Arguments de save_stock_evaluation (tout nullable, enums en texte)
+│   ├── StockEvaluationValidator.cs # ISIN (Luhn), enums, bornes, 9 critères, 50 000 caractères par cellule
+│   └── StockEvaluationValidationException.cs
 ├── Properties/
 │   └── AssemblyInfo.cs
 └── Docs/                       # CLAUDE.md, SPECS.md, clean-code-tips.md, api-class-diagram.drawio/.png
@@ -130,7 +139,7 @@ Apps Script Web App (src/Backend/Scripts/SyncWebApp.gs, doGet) — vérifie la c
     ▼
 { success, addedCount } → SyncResultDto
 ```
-Seul ce point d'entrée HTTP existe côté Apps Script ; le compte de service Azure reste lecteur uniquement (voir `CLAUDE.md` racine §5.2.5).
+Seul ce point d'entrée HTTP existe côté Apps Script ; le compte de service Azure n'écrit pas les données du portefeuille, seulement l'onglet `StockEvaluations` (voir `CLAUDE.md` racine §5.2.3 et §5.2.5).
 
 ---
 
@@ -141,7 +150,7 @@ Les variables d'environnement sont injectées via `IConfiguration` (App Settings
 | Variable | Usage |
 |---|---|
 | `GOOGLE_SHEET_ID` | ID du Google Sheet `InvestData` (`DEST_ID`) |
-| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Email du compte de service Google (accès Lecteur sur le Sheet) |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Email du compte de service Google (accès Éditeur sur le Sheet, écritures limitées par le code à `StockEvaluations`) |
 | `GOOGLE_SERVICE_ACCOUNT_KEY` | Clé privée du compte de service (format PEM, `\n` littéraux) |
 | `MCP_API_KEY` | Clé d'authentification de l'endpoint MCP (`x-mcp-api-key` ou `?key=`) — clients externes ; l'application MAUI s'authentifie avec `x-dashboard-password` |
 | `DASHBOARD_PASSWORD` | Mot de passe protégeant tout le dashboard (header `x-dashboard-password`, vérifié par `DashboardAuthMiddleware`) — non configuré = accès refusé par défaut |
@@ -177,6 +186,9 @@ Ne jamais lire ces valeurs autrement que via `IConfiguration` injecté.
 | GET | `/api/agents/config` | Configuration des agents de l'application MAUI (`AgentConfigDto` : endpoint Foundry, modèle) — `AgentConfigFunction` / `AgentConfigService` |
 | GET | `/api/watchlist` | Valeurs suivies, non détenues (`WatchlistItemDto[]`), lues par le workflow d'analyse MAUI — `WatchlistFunction` |
 | POST | `/api/websearch` | Recherche web pour les agents de l'application MAUI (API Tavily) — `WebSearchFunction` / `WebSearchService` |
+| GET | `/api/evaluations` | Classement des évaluations d'actions (`EvaluationRankingRow[]`, sans détail) — `StockEvaluationsFunction` / `StockEvaluationService` |
+| GET | `/api/evaluations/{isin}` | Historique complet d'un ISIN, archivées comprises, avec détail et rapport (`StockEvaluation[]`) ; `404` si inconnu, `400` si ISIN invalide |
+| DELETE | `/api/evaluations/{isin}` | Archive toutes les évaluations de l'ISIN (`IsArchived = TRUE`, aucune suppression) ; `204`, `404` si inconnu, `400` si ISIN invalide |
 
 Dimensions valides pour `/api/assets/distribution/{dimension}` : `assetClass`, `assetType`, `support`, `supportType`.
 
@@ -195,11 +207,15 @@ Voir `CLAUDE.md` (racine) §5.2.4 pour le détail côté Client (écran de conne
 | Méthode JSON-RPC | Rôle |
 |---|---|
 | `initialize` | Poignée de main — retourne version protocole (`2024-11-05`) et capacités |
-| `tools/list` | Retourne les 9 outils disponibles (définis dans `McpToolRegistry`) |
+| `tools/list` | Retourne les 11 outils disponibles (définis dans `McpToolRegistry`), chacun avec ses `annotations` (`readOnlyHint`) |
 | `tools/call` | Exécute un outil — délègue aux services métier |
 | `notifications/*` (ex. `notifications/initialized`) | Pas de message JSON-RPC en retour : `McpFunction` répond `202 Accepted` sans corps, avant même d'appeler `McpService` (une réponse JSON ferait journaliser « Invalid JSON-RPC message format » au client MCP) |
 
-**Outils exposés :** `get_assets`, `get_assets_distribution`, `get_etf_stocks`, `get_portfolio_metrics`, `get_portfolio_history`, `get_snapshot`, `get_snapshot_history`, `get_geography_distribution`, `get_watchlist` (actions suivies de l'onglet `Watchlist` — nom et ISIN, hors portefeuille ; exposé uniquement via MCP, pas d'endpoint REST).
+**Outils exposés :** `get_assets`, `get_assets_distribution`, `get_etf_stocks`, `get_portfolio_metrics`, `get_portfolio_history`, `get_snapshot`, `get_snapshot_history`, `get_geography_distribution`, `get_watchlist` (actions suivies de l'onglet `Watchlist` — nom et ISIN, hors portefeuille), `get_stock_evaluations` (classement, même service que `GET /api/evaluations`) et `save_stock_evaluation` (seul outil qui écrit, voir §10ter).
+
+**Annotations :** chaque outil porte `annotations.readOnlyHint` — `true` pour tous, sauf `save_stock_evaluation` (`readOnlyHint: false`, `destructiveHint: false`). Ce sont des indications pour le client (par exemple pour demander une confirmation avant d'écrire), pas un contrôle d'accès. Le serveur annonce toujours le protocole `2024-11-05` : les annotations y sont un champ en plus, qu'un client qui ne les connaît pas ignore.
+
+**Erreurs d'un outil :** une entrée refusée par `save_stock_evaluation` (arguments illisibles ou validation) est un **résultat** d'outil avec `isError: true` et la liste des problèmes, pas une erreur JSON-RPC : le modèle lit ce message et corrige son appel. Les erreurs de paramètres des outils de lecture et les erreurs techniques restent des erreurs JSON-RPC.
 
 **Transport :** Streamable HTTP (POST uniquement). Compatible avec Claude Code, Claude Desktop et Claude Web.
 
@@ -263,13 +279,28 @@ Sert l'outil `SearchWeb` de l'agent Contexte (application MAUI, voir `src/Agents
 
 ---
 
+## 10ter. Évaluations d'actions (`StockEvaluationService`)
+
+Onglet `StockEvaluations` (colonnes : `CLAUDE.md` racine §6.3quater). Seul onglet que l'Api écrit (garde-fous : §5.2.3 racine et `src/Backend/GoogleSheets/Docs/CLAUDE.md` §3bis). Un seul service pour REST et MCP, pour que le classement suive partout les mêmes règles.
+
+- **Classement** (`GetRankingAsync`) : lignes non archivées groupées par ISIN. Pour chaque ISIN, on garde la dernière évaluation (date la plus récente, puis la ligne écrite en dernier à date égale) et le score de la précédente du même `Type`. `InPortfolio` : un actif de `Asset` porte cet ISIN et a `CurrentTotal > 0` (une ligne vendue à 0 ne compte pas). `InWatchlist` : jointure **par nom normalisé uniquement** (`CompanyNameNormalizer` : sans accents, minuscules, formes juridiques et ponctuation retirées), car la colonne ISIN de la watchlist n'est pas fiable. Tri : score, puis date, décroissants. Les filtres (`verdict`, `inPortfolio`, `inWatchlist`) ne servent qu'au MCP. `includeDetails` ajoute `MoatDetails`, mais jamais le rapport : des dizaines de rapports de 50 000 caractères satureraient le contexte de l'assistant.
+- **Historique** (`GetHistoryAsync`) : toutes les lignes de l'ISIN, archivées comprises, de la plus récente à la plus ancienne, avec le détail et le rapport.
+- **Enregistrement** (`SaveAsync`) : `StockEvaluationValidator` vérifie tout et liste tous les problèmes à la fois. `EvaluationId` est un GUID ; la date par défaut est le jour courant (`TimeProvider`). La ligne est ajoutée (`AppendRowAsync`), puis les lignes archivées du même ISIN repassent à `FALSE`.
+- **Archivage** (`ArchiveAsync`) : `IsArchived = TRUE` sur toutes les lignes de l'ISIN, en un seul `UpdateCellsAsync`. Aucune suppression physique.
+- **Validation** : ISIN de 12 caractères (2 lettres pays, 9 alphanumériques, chiffre de contrôle Luhn, après mise en majuscules), `Type = Moat`, `ScoreMax = 90`, `0 ≤ Score ≤ ScoreMax`, les 9 critères présents, sans critère inconnu, notés de 0 à 10, enums comparés aux noms (ni nombre ni combinaison), date `yyyy-MM-dd` non future. Chaque cellule (`Summary`, `DetailsJson` sérialisé, `ReportMarkdown`) fait au plus 50 000 caractères. Le score n'est pas comparé à la somme des critères, ni le verdict au seuil de 64 : l'analyse reste maîtresse de sa conclusion.
+- **Lignes illisibles** : une ligne modifiée à la main (date, score ou enum illisible) est ignorée et journalisée ; un `DetailsJson` invalide donne `Details = null` sans masquer l'évaluation.
+- **Cache** : lignes brutes, single-flight, 5 min, vidé après chaque écriture. Avant d'écrire, l'Api relit toujours le Sheet sans cache, pour que les numéros de ligne correspondent à l'état réel. Même limite multi-instance que §8.
+
+---
+
 ## 11. Tests (`tests/Api.Tests/`)
 
-xUnit + Moq, 196 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
-- `Functions/` — `AgentConfigFunction`, `AssetsFunction`, `AuthFunction`, `McpFunction`, `SectorFunction`, `WatchlistFunction`, `WebSearchFunction`
+xUnit + Moq, 298 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
+- `Functions/` — `AgentConfigFunction`, `AssetsFunction`, `AuthFunction`, `McpFunction`, `SectorFunction`, `StockEvaluationsFunction`, `WatchlistFunction`, `WebSearchFunction`
 - `Mcp/` — `McpHandlerTests`
 - `Middleware/` — `DashboardAuthMiddleware`
-- `Services/` — `AgentConfigService`, `AssetsService`, `BondScheduleService`, `GeographyService`, `PortfolioMetricsService`, `SectorService`, `SnapshotService`, `SyncService`, `WatchlistService`, `WebSearchService`
+- `Services/` — `AgentConfigService`, `AssetsService`, `BondScheduleService`, `GeographyService`, `PortfolioMetricsService`, `SectorService`, `SnapshotService`, `StockEvaluationService`, `SyncService`, `WatchlistService`, `WebSearchService`
+- `Utils/` — `CompanyNameNormalizer` ; `Validation/` — `StockEvaluationValidator`
 
 Commande : `dotnet test "tests/Api.Tests/InvestissementsDashboard.Api.Tests.csproj"` (seule suite exécutée par la CI).
 

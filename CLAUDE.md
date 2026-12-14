@@ -59,7 +59,7 @@ Google Sheets (multi-onglets, style BDD)
                               Azure Static Web Apps + nom de domaine custom
 ```
 
-S'y ajoutent l'application Windows MAUI, qui reprend le dashboard et exécute les agents IA sur le poste (§14), et les clients MCP externes, qui passent par `/api/mcp`. Apps Script ne fait qu'écrire (ETL quotidien + rapport hebdomadaire par email) ; son seul point d'entrée HTTP est un Web App minimal dédié à la synchronisation manuelle (§5.2.5). L'Api lit le Sheet directement via l'API Google Sheets officielle (`Google.Apis.Sheets.v4`, compte de service), dans un projet dédié `src/Backend/GoogleSheets/`.
+S'y ajoutent l'application Windows MAUI, qui reprend le dashboard et exécute les agents IA sur le poste (§14), et les clients MCP externes, qui passent par `/api/mcp`. Apps Script ne fait qu'écrire (ETL quotidien + rapport hebdomadaire par email) ; son seul point d'entrée HTTP est un Web App minimal dédié à la synchronisation manuelle (§5.2.5). L'Api lit le Sheet directement via l'API Google Sheets officielle (`Google.Apis.Sheets.v4`, compte de service), dans un projet dédié `src/Backend/GoogleSheets/`. Elle n'écrit que dans un seul onglet, `StockEvaluations` (évaluations d'actions enregistrées par l'outil MCP `save_stock_evaluation`, §5.2.3).
 
 ### Stack technique
 
@@ -99,6 +99,7 @@ S'y ajoutent l'application Windows MAUI, qui reprend le dashboard et exécute le
 - Détient les identifiants du compte de service Google (email + clé privée, stockés dans App Settings)
 - Expose des endpoints REST consommés par le Blazor WASM
 - Lit le Google Sheet directement via l'API Sheets officielle (projet `src/Backend/GoogleSheets/`) et construit les DTOs C#
+- Écrit l'onglet `StockEvaluations`, et lui seul (évaluations d'actions, §6.3quater)
 - Liées à Azure Static Web Apps (sécurité interne, pas d'exposition publique)
 
 ### 4.4 Frontend Blazor (C#) — code partagé `Client.Shared`, deux hôtes
@@ -126,7 +127,7 @@ Voir SECURITY.MD
 - L'ID du Sheet et les identifiants du compte de service (`GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_KEY`) sont stockés dans les **Application Settings** de l'Azure Function
 - Ils sont chiffrés au repos par Azure, accessibles uniquement par la Function
 - Ils n'apparaissent jamais dans le code source ni dans le bundle Blazor WASM
-- Le compte de service n'a qu'un accès **Lecteur** sur le Sheet (partage explicite, pas d'accès projet GCP plus large)
+- Le compte de service a un accès **Éditeur** sur le Sheet `DEST_ID` (partage explicite, pas d'accès projet GCP plus large), nécessaire depuis les évaluations d'actions ; le code limite ses écritures à l'onglet `StockEvaluations` (§5.2.3). Une fuite de sa clé donnerait toutefois l'écriture sur tout ce Sheet : la clé reste dans les App Settings, jamais ailleurs
 - En cas de rotation, la mise à jour se fait uniquement dans les App Settings sans redéploiement
 
 #### 5.2.2 Protection des endpoints Azure Functions
@@ -136,9 +137,10 @@ Voir SECURITY.MD
 - Aucune clé de fonction (Function Key) nécessaire
 
 #### 5.2.3 Protection des données Google Sheets
-- Lecture : l'Azure Function lit directement le Sheet `DEST_ID` via l'API Google Sheets, authentifiée par un compte de service dédié avec accès **Lecteur uniquement** (partagé explicitement sur ce Sheet, pas d'accès projet GCP plus large)
-- Écriture : seul l'Apps Script (authentifié via le compte Google propriétaire) écrit sur les feuilles — ETL quotidien, rapport hebdomadaire, et synchro manuelle déclenchée depuis le dashboard (voir §5.2.5)
-- Le compte de service Azure ne peut donc jamais modifier les données, uniquement les lire
+- Lecture : l'Azure Function lit directement le Sheet `DEST_ID` via l'API Google Sheets, authentifiée par un compte de service dédié (partagé explicitement sur ce Sheet, pas d'accès projet GCP plus large)
+- Écriture des données du portefeuille : seul l'Apps Script (authentifié via le compte Google propriétaire) écrit `Asset`, `Snapshot` et `Watchlist` — ETL quotidien, rapport hebdomadaire, et synchro manuelle déclenchée depuis le dashboard (voir §5.2.5)
+- Écriture des évaluations d'actions : l'Api écrit l'onglet `StockEvaluations`, et lui seul (ajout d'une évaluation par l'outil MCP `save_stock_evaluation`, archivage par `DELETE /api/evaluations/{isin}`). **Décision du 2026-12-14** : le compte de service passe de Lecteur à **Éditeur** (scope `spreadsheets`), car Google ne sait pas limiter l'écriture à un onglet. Garde-fous : `GoogleSheetsClient` refuse toute écriture hors de sa liste blanche (`StockEvaluations`) ; le nom de l'onglet est une constante, jamais une valeur reçue ; toutes les écritures sont en `RAW`, de sorte qu'un texte venu d'un client MCP (ex. `=IMPORTXML(...)`) ne devient jamais une formule ; aucune ligne n'est supprimée (archivage par `IsArchived`)
+- Alternative écartée : faire écrire Apps Script, comme pour la synchro (§5.2.5). Elle garde le compte de service en lecteur, mais ajoute un Web App à déployer à la main et sa latence
 
 #### 5.2.5 Synchronisation manuelle (bouton dashboard)
 
@@ -148,7 +150,7 @@ Le bouton "Synchroniser" du Client déclenche `snapshotQuotidien()` (le même ET
 - Flux : `Client` → `POST /api/sync` (protégé par `DashboardAuthMiddleware`, mot de passe dashboard) → `SyncFunction`/`SyncService` (Api) → `GET .../exec?key=...` (Apps Script) → `snapshotQuotidien()`
 - Le recalcul immédiat de la ligne `Snapshot` du jour met à jour le KPI "Capital net engagé" sans attendre le lendemain 06h00
 - Après un succès, l'Api vide son cache (actifs, snapshots) et le Client recharge les pages déjà ouvertes, sans recharger le navigateur
-- Le compte de service Azure reste lecteur uniquement — aucun changement de son périmètre ; seul Apps Script écrit, comme avant
+- La synchro ne passe pas par le compte de service Azure : c'est Apps Script qui écrit les données du portefeuille (le compte de service n'écrit que `StockEvaluations`, §5.2.3)
 - Config Api (App Settings, jamais commitées) : `APPS_SCRIPT_SYNC_URL`, `APPS_SCRIPT_SYNC_KEY` — voir `src/Backend/Api/Docs/CLAUDE.md` §5
 
 #### 5.2.4 Authentification du dashboard (accès restreint au propriétaire)
@@ -171,7 +173,7 @@ Deux Google Sheets sont utilisés :
 | Constante | Rôle |
 |---|---|
 | `SOURCE_ID` | Feuille personnelle de l'utilisateur — onglet "Bilan" (source des valeurs brutes) |
-| `DEST_ID` | Feuille structurée API — onglets "Asset" et "Snapshot" (écrits par l'Apps Script), "AssetType" et "Watchlist" (maintenus à la main), tous lus directement par l'Api via l'API Google Sheets |
+| `DEST_ID` | Feuille structurée API — onglets "Asset" et "Snapshot" (écrits par l'Apps Script), "AssetType" et "Watchlist" (maintenus à la main), tous lus directement par l'Api via l'API Google Sheets ; "StockEvaluations" (écrit par l'Api, §6.3quater) |
 
 ### 6.1 Principe général
 Le Google Sheets DEST est structuré comme une base de données relationnelle. Chaque onglet représente une table distincte avec un rôle précis.
@@ -240,6 +242,34 @@ Une ligne par type d'actif, maintenue à la main — aucun script ne l'écrit. L
 | 4 | E | `GeoSectorEligible` — l'actif entre dans les répartitions géographique et sectorielle |
 
 Lue par `AssetsService` (Api) et exposée par `GET /api/assets/types/reference`.
+
+### 6.3quater Onglet `StockEvaluations` (DEST_ID)
+
+Une ligne par évaluation d'action (historique conservé : une nouvelle évaluation ajoute une ligne, sans jamais remplacer la précédente). Écrit **uniquement par l'Api** (outil MCP `save_stock_evaluation`, archivage par `DELETE /api/evaluations/{isin}`), jamais par Apps Script. Ligne 1 = en-tête, à créer à la main avec les 19 colonnes ci-dessous. Colonnes (index 0-based) :
+
+| Index | Colonne | Nom | Description |
+|---|---|---|---|
+| 0 | A | `EvaluationId` | GUID généré par l'Api |
+| 1 | B | `Isin` | 12 caractères, clé de contrôle vérifiée |
+| 2 | C | `Ticker` | |
+| 3 | D | `Name` | Nom de la société (sert aussi à la jointure avec `Watchlist`) |
+| 4 | E | `Country` | |
+| 5 | F | `Sector` | |
+| 6 | G | `CapSize` | `Small` / `Mid` / `Large` |
+| 7 | H | `Envelope` | `PEA` / `CTO` |
+| 8 | I | `Type` | `Moat` (seule grille en v1 ; le stress test s'ajoutera sans migration) |
+| 9 | J | `EvaluationDate` | Texte `yyyy-MM-dd` (date du jour par défaut, ou date d'origine d'une analyse ancienne) |
+| 10 | K | `Score` | Entier, 0 à `ScoreMax` |
+| 11 | L | `ScoreMax` | 90 pour la grille moat (9 critères sur 10) |
+| 12 | M | `Verdict` | `Go` / `NoGo` (seuil GO : 64) |
+| 13 | N | `EntryPrice` | Prix d'entrée, peut être vide |
+| 14 | O | `Currency` | Devise des prix, peut être vide |
+| 15 | P | `Summary` | Synthèse de 2-3 lignes |
+| 16 | Q | `DetailsJson` | JSON : 9 critères (`score`, `comment`, `partialData`), `decorrelation`, `valuation`, `catalysts`, `counterThesis` |
+| 17 | R | `IsArchived` | Booléen : `TRUE` retire l'action du classement (aucune suppression physique) |
+| 18 | S | `ReportMarkdown` | Rapport complet en markdown |
+
+Le rapport a sa propre colonne, au lieu de figurer dans `DetailsJson` comme le prévoyait la spécification initiale : une cellule Google Sheets contient au plus 50 000 caractères, et la limite s'appliquerait sinon au rapport et aux critères réunis. Chaque cellule est limitée à 50 000 caractères par la validation de l'Api. L'état « détenue / en watchlist » n'est jamais stocké : l'Api le calcule à chaque lecture (`Asset` par ISIN, `Watchlist` par nom normalisé). Une ligne modifiée à la main dans un état illisible (date, score, valeur d'enum) est ignorée et journalisée.
 
 ### 6.4 Valeur sentinelle `"ND"`
 
