@@ -1,6 +1,8 @@
 using System.Text.Json;
 using InvestissementsDashboard.Api.Services;
 using InvestissementsDashboard.Api.Services.Mcp;
+using InvestissementsDashboard.Api.Validation;
+using InvestissementsDashboard.Shared.Models.Evaluations;
 using InvestissementsDashboard.Shared.Mcp;
 using InvestissementsDashboard.Shared.Models;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,13 +18,15 @@ public class McpHandlerTests
         Mock<ISnapshotService>?         snapshot  = null,
         Mock<IPortfolioMetricsService>? metrics   = null,
         Mock<IGeographyService>?        geography = null,
-        Mock<IWatchlistService>?        watchlist = null)
+        Mock<IWatchlistService>?        watchlist = null,
+        Mock<IStockEvaluationService>?  evaluations = null)
         => new(
             (assets    ?? new Mock<IAssetsService>()).Object,
             (snapshot  ?? new Mock<ISnapshotService>()).Object,
             (metrics   ?? new Mock<IPortfolioMetricsService>()).Object,
             (geography ?? new Mock<IGeographyService>()).Object,
             (watchlist ?? new Mock<IWatchlistService>()).Object,
+            (evaluations ?? new Mock<IStockEvaluationService>()).Object,
             NullLogger<McpService>.Instance);
 
     private static JsonRpcRequest Request(string method, object? @params = null) => new()
@@ -56,14 +60,43 @@ public class McpHandlerTests
     // --- tools/list ---
 
     [Fact]
-    public async Task HandleAsync_ToolsList_ReturnsNineTools()
+    public async Task HandleAsync_ToolsList_ReturnsElevenTools()
     {
         var handler  = CreateHandler();
         var response = await handler.HandleAsync(Request("tools/list"), default);
 
         var result = AssertSuccessResult<McpToolsListResult>(response);
-        Assert.Equal(9, result.Tools.Count);
+        Assert.Equal(11, result.Tools.Count);
         Assert.Contains(result.Tools, t => t.Name == "get_watchlist");
+        Assert.Contains(result.Tools, t => t.Name == "save_stock_evaluation");
+        Assert.Contains(result.Tools, t => t.Name == "get_stock_evaluations");
+    }
+
+    [Fact]
+    public async Task HandleAsync_ToolsList_OnlySaveStockEvaluationIsNotReadOnly()
+    {
+        var handler  = CreateHandler();
+        var response = await handler.HandleAsync(Request("tools/list"), default);
+
+        var result = AssertSuccessResult<McpToolsListResult>(response);
+        foreach (var tool in result.Tools)
+        {
+            Assert.NotNull(tool.Annotations);
+            Assert.Equal(tool.Name != "save_stock_evaluation", tool.Annotations!.ReadOnlyHint);
+        }
+        var save = result.Tools.Single(t => t.Name == "save_stock_evaluation");
+        Assert.False(save.Annotations!.DestructiveHint);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ToolsList_SerializesAnnotationsInCamelCase()
+    {
+        var handler  = CreateHandler();
+        var response = await handler.HandleAsync(Request("tools/list"), default);
+
+        var json = JsonSerializer.Serialize(response, McpJsonOptions.Default);
+        Assert.Contains("\"annotations\":{\"readOnlyHint\":true}", json);
+        Assert.Contains("\"readOnlyHint\":false,\"destructiveHint\":false", json);
     }
 
     [Fact]
@@ -263,6 +296,128 @@ public class McpHandlerTests
 
         Assert.NotNull(response.Error);
         Assert.Equal(JsonRpcErrors.InternalError, response.Error!.Code);
+    }
+
+    // --- stock evaluations ---
+
+    private static StockEvaluation SavedEvaluation() => new(
+        "id-1", "GB00BD3VFW73", "CTEC", "Convatec Group plc", "Royaume-Uni", "Healthcare", CapSize.Large, Envelope.CTO,
+        EvaluationType.Moat, new DateOnly(2026, 12, 12), 46, 90, MoatVerdict.NoGo, 215m, "GBX", "Résumé", false);
+
+    [Fact]
+    public async Task HandleAsync_SaveStockEvaluation_PassesArgumentsAndReturnsSavedSummary()
+    {
+        var evaluations = new Mock<IStockEvaluationService>();
+        StockEvaluationInput? received = null;
+        evaluations.Setup(s => s.SaveAsync(It.IsAny<StockEvaluationInput>(), It.IsAny<CancellationToken>()))
+                   .Callback<StockEvaluationInput, CancellationToken>((input, _) => received = input)
+                   .ReturnsAsync(SavedEvaluation());
+
+        var handler  = CreateHandler(evaluations: evaluations);
+        var response = await handler.HandleAsync(Request("tools/call", new
+        {
+            name = "save_stock_evaluation",
+            arguments = new
+            {
+                isin = "GB00BD3VFW73", name = "Convatec Group plc", capSize = "Large", envelope = "CTO", type = "Moat",
+                score = 46, verdict = "NoGo", summary = "Résumé",
+                details = new { criteria = new { switchingCost = new { score = 8, comment = "c", partialData = false } }, reportMarkdown = "# R" }
+            }
+        }), default);
+
+        var result = AssertSuccessResult<McpToolsCallResult>(response);
+        Assert.Null(result.IsError);
+        Assert.Contains("id-1", result.Content[0].Text);
+        Assert.Contains("NoGo", result.Content[0].Text);
+        Assert.NotNull(received);
+        Assert.Equal("GB00BD3VFW73", received!.Isin);
+        Assert.Equal(46, received.Score);
+        Assert.Equal(8, received.Details!.Criteria!["switchingCost"]!.Score);
+        Assert.Equal("# R", received.Details.ReportMarkdown);
+    }
+
+    [Fact]
+    public async Task HandleAsync_SaveStockEvaluation_WhenRefused_ReturnsToolErrorListingProblems()
+    {
+        var evaluations = new Mock<IStockEvaluationService>();
+        evaluations.Setup(s => s.SaveAsync(It.IsAny<StockEvaluationInput>(), It.IsAny<CancellationToken>()))
+                   .ThrowsAsync(new StockEvaluationValidationException(["ISIN invalide.", "Critères manquants : roe15."]));
+
+        var handler  = CreateHandler(evaluations: evaluations);
+        var response = await handler.HandleAsync(
+            Request("tools/call", new { name = "save_stock_evaluation", arguments = new { isin = "XX" } }), default);
+
+        var result = AssertSuccessResult<McpToolsCallResult>(response);
+        Assert.True(result.IsError);
+        Assert.Contains("ISIN invalide.", result.Content[0].Text);
+        Assert.Contains("Critères manquants : roe15.", result.Content[0].Text);
+    }
+
+    [Fact]
+    public async Task HandleAsync_SaveStockEvaluation_WhenArgumentHasWrongType_ReturnsToolErrorWithoutSaving()
+    {
+        var evaluations = new Mock<IStockEvaluationService>();
+
+        var handler  = CreateHandler(evaluations: evaluations);
+        var response = await handler.HandleAsync(
+            Request("tools/call", new { name = "save_stock_evaluation", arguments = new { score = "beaucoup" } }), default);
+
+        var result = AssertSuccessResult<McpToolsCallResult>(response);
+        Assert.True(result.IsError);
+        evaluations.Verify(s => s.SaveAsync(It.IsAny<StockEvaluationInput>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleAsync_SaveStockEvaluation_WithoutArguments_ReturnsToolError()
+    {
+        var handler  = CreateHandler();
+        var response = await handler.HandleAsync(Request("tools/call", new { name = "save_stock_evaluation" }), default);
+
+        var result = AssertSuccessResult<McpToolsCallResult>(response);
+        Assert.True(result.IsError);
+    }
+
+    [Fact]
+    public async Task HandleAsync_GetStockEvaluations_PassesFiltersAndIncludeDetails()
+    {
+        var evaluations = new Mock<IStockEvaluationService>();
+        evaluations.Setup(s => s.GetRankingAsync(It.IsAny<EvaluationRankingFilter?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync([]);
+
+        var handler  = CreateHandler(evaluations: evaluations);
+        var response = await handler.HandleAsync(Request("tools/call", new
+        {
+            name = "get_stock_evaluations",
+            arguments = new { verdict = "go", inPortfolio = false, includeDetails = true }
+        }), default);
+
+        AssertSuccessResult<McpToolsCallResult>(response);
+        evaluations.Verify(s => s.GetRankingAsync(
+            new EvaluationRankingFilter(MoatVerdict.Go, false, null), true, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_GetStockEvaluations_WithoutArguments_UsesNoFilterAndNoDetails()
+    {
+        var evaluations = new Mock<IStockEvaluationService>();
+        evaluations.Setup(s => s.GetRankingAsync(It.IsAny<EvaluationRankingFilter?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync([]);
+
+        var handler  = CreateHandler(evaluations: evaluations);
+        await handler.HandleAsync(Request("tools/call", new { name = "get_stock_evaluations" }), default);
+
+        evaluations.Verify(s => s.GetRankingAsync(new EvaluationRankingFilter(null, null, null), false, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_GetStockEvaluations_WithUnknownVerdict_ReturnsInvalidParamsError()
+    {
+        var handler  = CreateHandler();
+        var response = await handler.HandleAsync(
+            Request("tools/call", new { name = "get_stock_evaluations", arguments = new { verdict = "Maybe" } }), default);
+
+        Assert.NotNull(response.Error);
+        Assert.Equal(JsonRpcErrors.InvalidParams, response.Error!.Code);
     }
 
     // --- unknown method ---

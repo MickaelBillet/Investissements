@@ -41,7 +41,7 @@ Navigateur (Blazor WASM)  ─── HTTPS ───┐
 Application Windows (MAUI) ── HTTPS ───┤
 Claude Code / Claude (MCP) ─ POST /api/mcp ─▶  Azure Functions (Api, C#)
                                         │
-                                        ▼  API Google Sheets officielle (compte de service, lecture seule)
+                                        ▼  API Google Sheets officielle (compte de service ; écrit seulement StockEvaluations)
                                         ▼
                           Google Sheets (DEST) — lu directement, sans intermédiaire
 ```
@@ -52,7 +52,7 @@ L'Apps Script ne fait qu'écrire (ETL + rapport hebdomadaire) ; son seul point d
 
 | Composant | Rôle |
 |---|---|
-| **Google Sheets** | Source de vérité — deux feuilles : `SOURCE` (saisie manuelle) et `DEST` (structurée type BDD, onglets `Asset`, `Snapshot`, `AssetType`, `Watchlist`) |
+| **Google Sheets** | Source de vérité — deux feuilles : `SOURCE` (saisie manuelle) et `DEST` (structurée type BDD, onglets `Asset`, `Snapshot`, `AssetType`, `Watchlist`, `StockEvaluations`) |
 | **Google Apps Script** | ETL quotidien (06h00) + rapport hebdomadaire (lundi 08h00) — écriture uniquement ; appelé de l'extérieur pour la seule synchronisation manuelle |
 | **Azure Functions (Api)** | Backend serverless C# — lit le Sheet via un compte de service dédié, expose des endpoints REST + un endpoint MCP pour l'intégration avec les assistants IA (Claude) |
 | **Blazor WebAssembly (Client)** | Dashboard — ne détient aucune clé API ni donnée sensible, consomme uniquement les endpoints de l'Api |
@@ -61,7 +61,7 @@ L'Apps Script ne fait qu'écrire (ETL + rapport hebdomadaire) ; son seul point d
 
 ### 2.3 Point notable — intégration MCP
 
-L'Api expose un endpoint `POST /api/mcp` (protocole JSON-RPC 2.0, Model Context Protocol) permettant à un assistant IA (Claude Code, Claude Desktop, Claude Web) d'interroger le portefeuille en langage naturel — 9 outils exposés (actifs, répartition par classe d'actif, historique de performance, répartition géographique, watchlist...), avec la même logique métier et les mêmes données que le dashboard.
+L'Api expose un endpoint `POST /api/mcp` (protocole JSON-RPC 2.0, Model Context Protocol) permettant à un assistant IA (Claude Code, Claude Desktop, Claude Web) d'interroger le portefeuille en langage naturel — 11 outils exposés (actifs, répartition par classe d'actif, historique de performance, répartition géographique, watchlist, classement des évaluations d'actions...), avec la même logique métier et les mêmes données que le dashboard. Un seul outil écrit : `save_stock_evaluation` enregistre l'évaluation d'une action produite par l'assistant (grille moat sur 90), après une validation stricte ; il est signalé comme tel au client (`readOnlyHint: false`).
 
 ### 2.4 Application Windows et agents IA
 
@@ -76,7 +76,7 @@ Une application MAUI Windows (`src/Frontend/Maui/`) reprend le dashboard et exé
 | Données | Google Sheets | Écosystème déjà en place, gratuit |
 | ETL | Google Apps Script (triggers temporels) | Gratuit, suffisant pour un traitement quotidien |
 | Backend | Azure Functions, .NET 9 (isolated worker) | Serverless, gratuit, lié nativement à Static Web Apps |
-| Accès données | `Google.Apis.Sheets.v4` (compte de service, lecture seule) | Lecture directe, rapide, sans cold start |
+| Accès données | `Google.Apis.Sheets.v4` (compte de service ; écriture limitée à `StockEvaluations`) | Lecture directe, rapide, sans cold start |
 | Frontend | Blazor WebAssembly, .NET 10 | Langage maîtrisé par le développeur (C# de bout en bout) |
 | UI | MudBlazor | Composants riches, bien maintenus |
 | Graphiques | ApexCharts for Blazor | Couvre tous les types de visualisation requis |
@@ -94,7 +94,7 @@ Une application MAUI Windows (`src/Frontend/Maui/`) reprend le dashboard et exé
 
 - **Accès au dashboard** : protégé par un mot de passe unique (`DashboardAuthMiddleware`), vérifié sur toutes les requêtes de l'Api sauf l'endpoint MCP (protégé par sa propre clé ou ce mot de passe). Fail-safe : clé ou mot de passe non configurés = accès refusé par défaut.
 - **Identifiants Google** (email + clé privée du compte de service) : stockés uniquement dans les App Settings Azure, chiffrés au repos, jamais exposés côté client ni dans le code source.
-- **Droits du compte de service** : accès **lecteur uniquement** sur le Google Sheet — il ne peut jamais modifier les données, seul l'Apps Script (compte Google propriétaire) écrit.
+- **Droits du compte de service** : accès **éditeur** sur le Google Sheet, car Google ne sait pas limiter l'écriture à un onglet. Le code n'écrit que dans l'onglet `StockEvaluations` (liste blanche, valeurs écrites telles quelles, jamais interprétées comme formules) ; les données du portefeuille restent écrites par l'Apps Script seul (compte Google propriétaire).
 - **Endpoints Azure Functions** : liés à Azure Static Web Apps (Managed Functions), joignables par son proxy depuis Internet — la protection vient de l'authentification ci-dessus, pas d'une restriction réseau.
 - **Session utilisateur** : expiration glissante d'une heure côté navigateur, mot de passe mémorisé dans le `localStorage` (site) ou chiffré par le système (application Windows).
 

@@ -1,6 +1,7 @@
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Services;
 using Google.Apis.Sheets.v4;
+using Google.Apis.Sheets.v4.Data;
 using Microsoft.Extensions.Configuration;
 
 namespace InvestissementsDashboard.GoogleSheets;
@@ -10,6 +11,11 @@ public sealed class GoogleSheetsClient : IGoogleSheetsClient, IDisposable
     private const string SheetIdKey             = "GOOGLE_SHEET_ID";
     private const string ServiceAccountEmailKey  = "GOOGLE_SERVICE_ACCOUNT_EMAIL";
     private const string ServiceAccountKeyKey    = "GOOGLE_SERVICE_ACCOUNT_KEY";
+
+    // Google cannot grant write access to a single tab: the service account is an editor of the whole spreadsheet.
+    // This list is therefore the only barrier between a bug (or a leaked key used through this code) and the sheets
+    // the ETL owns (Asset, Snapshot...). Callers pass a constant sheet name, never one coming from a request.
+    private static readonly HashSet<string> WritableSheets = new(StringComparer.Ordinal) { "StockEvaluations" };
 
     private readonly SheetsService _sheetsService;
     private readonly string _sheetId;
@@ -27,7 +33,7 @@ public sealed class GoogleSheetsClient : IGoogleSheetsClient, IDisposable
         var credential = new ServiceAccountCredential(
             new ServiceAccountCredential.Initializer(email)
             {
-                Scopes = [SheetsService.Scope.SpreadsheetsReadonly]
+                Scopes = [SheetsService.Scope.Spreadsheets]
             }.FromPrivateKey(privateKey.Replace("\\n", "\n")));
 
         _sheetsService = new SheetsService(new BaseClientService.Initializer
@@ -52,5 +58,53 @@ public sealed class GoogleSheetsClient : IGoogleSheetsClient, IDisposable
             ?? [];
     }
 
+    public async Task AppendRowAsync(string sheetName, IReadOnlyList<object> values, CancellationToken ct = default)
+    {
+        EnsureWritable(sheetName);
+
+        var body    = new ValueRange { Values = [values.ToList()] };
+        var request = _sheetsService.Spreadsheets.Values.Append(body, _sheetId, $"{sheetName}!A1");
+        // RAW: text written by an MCP client must never be interpreted as a formula (e.g. "=IMPORTXML(...)").
+        request.ValueInputOption = SpreadsheetsResource.ValuesResource.AppendRequest.ValueInputOptionEnum.RAW;
+        request.InsertDataOption = SpreadsheetsResource.ValuesResource.AppendRequest.InsertDataOptionEnum.INSERTROWS;
+
+        await request.ExecuteAsync(ct);
+    }
+
+    public async Task UpdateCellsAsync(string sheetName, IReadOnlyList<SheetCellUpdate> updates, CancellationToken ct = default)
+    {
+        EnsureWritable(sheetName);
+        if (updates.Count == 0)
+            return;
+
+        var body = new BatchUpdateValuesRequest
+        {
+            ValueInputOption = "RAW",
+            Data = updates.Select(u => new ValueRange
+            {
+                Range  = $"{sheetName}!{ColumnLetter(u.ColumnIndex)}{u.RowNumber}",
+                Values = [[u.Value]]
+            }).ToList()
+        };
+
+        await _sheetsService.Spreadsheets.Values.BatchUpdate(body, _sheetId).ExecuteAsync(ct);
+    }
+
     public void Dispose() => _sheetsService.Dispose();
+
+    private static void EnsureWritable(string sheetName)
+    {
+        if (!WritableSheets.Contains(sheetName))
+            throw new InvalidOperationException($"Writing to sheet '{sheetName}' is not allowed.");
+    }
+
+    // 0 → A, 25 → Z, 26 → AA.
+    private static string ColumnLetter(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        var letters = "";
+        for (var n = index + 1; n > 0; n = (n - 1) / 26)
+            letters = (char)('A' + (n - 1) % 26) + letters;
+        return letters;
+    }
 }

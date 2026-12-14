@@ -17,9 +17,12 @@ Shared/
 │   ├── WatchlistItemDto.cs     # Name, ISIN : GET /api/watchlist, outil MCP get_watchlist et AllocationResult.Watchlist d'AgentAI.Core
 │   ├── SynthesisReport.cs, ScenarioAssessment.cs, ScenarioVerdict.cs, Recommendation.cs, RecommendationLevel.cs, RecommendationDirection.cs, RecommendationConfidence.cs   # rapport du workflow PortfolioReview : sortie structurée de l'agent Synthèse (enums en noms dans le schéma JSON), affiché par la page Analyse
 │   ├── WebSearchDto.cs         # WebSearchRequestDto, WebSearchResultDto, enums WebSearchTopic / WebSearchTimeRange (sérialisés en noms) — POST /api/websearch et outil SearchWeb d'AgentAI.Core
-│   └── Mcp/McpModels.cs        # JSON-RPC : JsonRpcRequest/Response/Error, McpInitializeResult, McpToolsListResult, McpToolsCallResult, McpContent, McpJsonOptions
+│   ├── Evaluations/            # évaluations d'actions (onglet StockEvaluations) : StockEvaluation, EvaluationRankingRow (ligne du classement),
+│   │                           # MoatDetails + MoatCriterion + MoatValuation (DetailsJson), enums EvaluationType, MoatVerdict, CapSize, Envelope (sérialisés en noms)
+│   └── Mcp/McpModels.cs        # JSON-RPC : JsonRpcRequest/Response/Error, McpInitializeResult, McpToolsListResult, McpToolDefinition (+ McpToolAnnotations), McpToolsCallResult (+ isError), McpContent, McpJsonOptions
 ├── Constants/
-│   └── AssetClassNames.cs, AssetTypeNames.cs, SupportTypeNames.cs, SupportNames.cs
+│   ├── AssetClassNames.cs, AssetTypeNames.cs, SupportTypeNames.cs, SupportNames.cs
+│   └── MoatCriteria.cs         # les 9 clés de critères de la grille moat (ordre d'affichage), CriterionMax 10, ScoreMax 90, GoThreshold 64 — Api (validation) et Client
 └── GeographyParser.cs          # Parse("Zone1 : X% - Zone2 : Y%") → (Zone, Pct)
 ```
 

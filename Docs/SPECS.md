@@ -109,7 +109,13 @@ SRS_33 Une application Windows (MAUI) affiche le même dashboard, avec les même
 
 #### Accès par assistant IA
 
-SRS_34 Un endpoint MCP (JSON-RPC, protégé par clé) expose en lecture les données du portefeuille (actifs, répartitions, métriques, snapshots, géographie, watchlist) à un assistant IA compatible (Claude Code, Claude Desktop, Claude Web)
+SRS_34 Un endpoint MCP (JSON-RPC, protégé par clé) expose en lecture les données du portefeuille (actifs, répartitions, métriques, snapshots, géographie, watchlist, classement des évaluations d'actions) à un assistant IA compatible (Claude Code, Claude Desktop, Claude Web). Chaque outil indique s'il lit ou écrit (`readOnlyHint`) : tous lisent, sauf l'enregistrement d'une évaluation (SRS_36)
+
+#### Évaluations d'actions
+
+SRS_36 Un outil MCP enregistre une évaluation d'action selon la grille moat (9 critères notés sur 10, score sur 90, GO à partir de 64) dans le Google Sheet, une ligne par évaluation, l'historique étant conservé. La date de l'évaluation est celle du jour par défaut, ou une date passée pour exporter une analyse ancienne. Toute entrée invalide est refusée sans rien écrire, avec la liste de tous les problèmes : ISIN invalide (longueur, préfixe pays, clé de contrôle), type autre que `Moat`, score hors bornes, critère manquant, inconnu ou mal noté, valeur d'énumération inconnue, texte de plus de 50 000 caractères. Enregistrer une action retirée du classement l'y remet. Un second outil MCP renvoie le classement (SRS_37), filtrable par verdict, détention et watchlist, avec en option le détail des critères (jamais le rapport complet)
+
+SRS_37 Le classement des évaluations présente une ligne par action non archivée : sa dernière évaluation, le score de l'évaluation précédente du même type, et deux états calculés à chaque lecture, jamais stockés. « En portefeuille » : un actif de même ISIN a une valeur actuelle strictement positive. « En watchlist » : une action de la watchlist porte le même nom normalisé (sans accents, ponctuation ni forme juridique) ; l'ISIN de la watchlist n'est pas utilisé. Tri par score puis par date, décroissants. Retirer une action du classement l'archive (toutes ses évaluations), sans rien supprimer
 
 #### Agents IA (application Windows)
 

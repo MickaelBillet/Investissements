@@ -1,6 +1,8 @@
 using System.Text.Json;
 using InvestissementsDashboard.Api.Mcp;
+using InvestissementsDashboard.Api.Validation;
 using InvestissementsDashboard.Shared.Mcp;
+using InvestissementsDashboard.Shared.Models.Evaluations;
 using Microsoft.Extensions.Logging;
 
 namespace InvestissementsDashboard.Api.Services.Mcp;
@@ -12,7 +14,11 @@ internal sealed class McpService : IMcpService
     private readonly IPortfolioMetricsService _metrics;
     private readonly IGeographyService        _geography;
     private readonly IWatchlistService        _watchlist;
+    private readonly IStockEvaluationService  _evaluations;
     private readonly ILogger<McpService>      _logger;
+
+    // The arguments come from a model: field names are matched case-insensitively, as camelCase is not guaranteed.
+    private static readonly JsonSerializerOptions ArgumentsOptions = new() { PropertyNameCaseInsensitive = true };
 
     public McpService(
         IAssetsService assets,
@@ -20,14 +26,16 @@ internal sealed class McpService : IMcpService
         IPortfolioMetricsService metrics,
         IGeographyService geography,
         IWatchlistService watchlist,
+        IStockEvaluationService evaluations,
         ILogger<McpService> logger)
     {
-        _assets    = assets;
-        _snapshot  = snapshot;
-        _metrics   = metrics;
-        _geography = geography;
-        _watchlist = watchlist;
-        _logger    = logger;
+        _assets      = assets;
+        _snapshot    = snapshot;
+        _metrics     = metrics;
+        _geography   = geography;
+        _watchlist   = watchlist;
+        _evaluations = evaluations;
+        _logger      = logger;
     }
 
     public Task<JsonRpcResponse> HandleAsync(JsonRpcRequest request, CancellationToken ct)
@@ -70,6 +78,9 @@ internal sealed class McpService : IMcpService
 
         try
         {
+            if (toolName == "save_stock_evaluation")
+                return Ok(request.Id, await SaveStockEvaluationAsync(arguments, ct));
+
             var text = toolName switch
             {
                 "get_assets" =>
@@ -101,6 +112,15 @@ internal sealed class McpService : IMcpService
                 "get_watchlist" =>
                     Serialize(await _watchlist.GetAllAsync(ct)),
 
+                "get_stock_evaluations" =>
+                    Serialize(await _evaluations.GetRankingAsync(
+                        new EvaluationRankingFilter(
+                            Verdict    : GetOptionalVerdict(arguments),
+                            InPortfolio: GetOptionalBool(arguments, "inPortfolio"),
+                            InWatchlist: GetOptionalBool(arguments, "inWatchlist")),
+                        includeDetails: GetOptionalBool(arguments, "includeDetails") ?? false,
+                        ct)),
+
                 _ => null
             };
 
@@ -123,6 +143,70 @@ internal sealed class McpService : IMcpService
             _logger.LogError(ex, "Unexpected failure while calling tool '{Tool}'.", toolName);
             return Error(request.Id, JsonRpcErrors.InternalError, "Internal error.");
         }
+    }
+
+    // A refused input is a tool result flagged isError, not a JSON-RPC error: the model reads the message and fixes
+    // its call, whereas a protocol error is usually shown to it as a bare failure.
+    private async Task<McpToolsCallResult> SaveStockEvaluationAsync(JsonElement? args, CancellationToken ct)
+    {
+        StockEvaluationInput? input;
+        try
+        {
+            input = args is { ValueKind: JsonValueKind.Object } el ? el.Deserialize<StockEvaluationInput>(ArgumentsOptions) : null;
+        }
+        catch (JsonException ex)
+        {
+            return ToolError($"Arguments illisibles : {ex.Message}");
+        }
+        if (input is null)
+            return ToolError("Arguments manquants : un objet décrivant l'évaluation est attendu.");
+
+        try
+        {
+            var saved = await _evaluations.SaveAsync(input, ct);
+            return new McpToolsCallResult([new McpContent("text", Serialize(new
+            {
+                saved.EvaluationId,
+                saved.Isin,
+                saved.Name,
+                saved.EvaluationDate,
+                saved.Score,
+                saved.ScoreMax,
+                saved.Verdict
+            }))]);
+        }
+        catch (StockEvaluationValidationException ex)
+        {
+            _logger.LogInformation("save_stock_evaluation refused: {Count} problems.", ex.Errors.Count);
+            return ToolError("Évaluation refusée, rien n'a été enregistré :\n- " + string.Join("\n- ", ex.Errors));
+        }
+    }
+
+    private static McpToolsCallResult ToolError(string message)
+        => new([new McpContent("text", message)], IsError: true);
+
+    private static MoatVerdict? GetOptionalVerdict(JsonElement? args)
+    {
+        if (args is not { } el || !el.TryGetProperty("verdict", out var prop) || prop.ValueKind == JsonValueKind.Null)
+            return null;
+        var value = prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;
+        var name  = Enum.GetNames<MoatVerdict>().FirstOrDefault(n => string.Equals(n, value, StringComparison.OrdinalIgnoreCase));
+        return name is not null
+            ? Enum.Parse<MoatVerdict>(name)
+            : throw new ArgumentException($"Invalid argument 'verdict': expected {string.Join(" or ", Enum.GetNames<MoatVerdict>())}.");
+    }
+
+    private static bool? GetOptionalBool(JsonElement? args, string key)
+    {
+        if (args is not { } el || !el.TryGetProperty(key, out var prop))
+            return null;
+        return prop.ValueKind switch
+        {
+            JsonValueKind.True  => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Null  => null,
+            _ => throw new ArgumentException($"Invalid argument '{key}': expected a boolean.")
+        };
     }
 
     private static string GetRequiredString(JsonElement? args, string key)

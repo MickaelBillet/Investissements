@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text.Json;
 using InvestissementsDashboard.Shared.Models;
+using InvestissementsDashboard.Shared.Models.Evaluations;
 
 namespace InvestissementsDashboard.Api.Mappers;
 
@@ -36,6 +39,35 @@ internal static class SheetMappers
     // --- Watchlist sheet column indexes ---
     private const int ColWlName = 0;
     private const int ColWlIsin = 1;
+
+    // --- StockEvaluations sheet column indexes ---
+    private const int ColEvId             = 0;
+    private const int ColEvIsin           = 1;
+    private const int ColEvTicker         = 2;
+    private const int ColEvName           = 3;
+    private const int ColEvCountry        = 4;
+    private const int ColEvSector         = 5;
+    private const int ColEvCapSize        = 6;
+    private const int ColEvEnvelope       = 7;
+    private const int ColEvType           = 8;
+    private const int ColEvDate           = 9;
+    private const int ColEvScore          = 10;
+    private const int ColEvScoreMax       = 11;
+    private const int ColEvVerdict        = 12;
+    private const int ColEvEntryPrice     = 13;
+    private const int ColEvCurrency       = 14;
+    private const int ColEvSummary        = 15;
+    private const int ColEvDetailsJson    = 16;
+    private const int ColEvIsArchived     = 17;
+    // The report has its own column: inside DetailsJson it would share the 50 000-character limit of one cell.
+    private const int ColEvReportMarkdown = 18;
+    private const int StockEvaluationColumnCount = 19;
+
+    private static readonly JsonSerializerOptions DetailsJsonOptions = new()
+    {
+        PropertyNamingPolicy        = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
 
     // --- AssetType sheet column indexes ---
     private const int ColAtId                = 0;
@@ -122,6 +154,92 @@ internal static class SheetMappers
         Name: AsString(Cell(row, ColWlName))?.Trim() ?? "",
         Isin: AsString(Cell(row, ColWlIsin))?.Trim() ?? ""
     );
+
+    // --- StockEvaluations ---
+
+    public static int StockEvaluationIsArchivedColumn => ColEvIsArchived;
+
+    public static string GetStockEvaluationIsin(IReadOnlyList<object> row)
+        => AsString(Cell(row, ColEvIsin))?.Trim().ToUpperInvariant() ?? "";
+
+    public static bool IsStockEvaluationArchived(IReadOnlyList<object> row) => AsBool(Cell(row, ColEvIsArchived));
+
+    /// <summary>
+    /// Maps the scalar columns of an evaluation row; details and report are left out (see
+    /// <see cref="GetStockEvaluationDetailsJson"/>). Returns <see langword="null"/> for a row edited by hand into an
+    /// unreadable state (unknown enum value, bad date or score), which the caller logs and skips.
+    /// </summary>
+    public static StockEvaluation? BuildStockEvaluation(IReadOnlyList<object> row)
+    {
+        var date     = AsDateOrNull(Cell(row, ColEvDate));
+        var score    = AsDecimalOrNull(Cell(row, ColEvScore));
+        var scoreMax = AsDecimalOrNull(Cell(row, ColEvScoreMax));
+        if (date is null || score is null || scoreMax is null
+            || !TryParseEnum(Cell(row, ColEvCapSize), out CapSize capSize)
+            || !TryParseEnum(Cell(row, ColEvEnvelope), out Envelope envelope)
+            || !TryParseEnum(Cell(row, ColEvType), out EvaluationType type)
+            || !TryParseEnum(Cell(row, ColEvVerdict), out MoatVerdict verdict))
+            return null;
+
+        var currency = AsString(Cell(row, ColEvCurrency))?.Trim();
+        return new StockEvaluation(
+            EvaluationId  : AsString(Cell(row, ColEvId))?.Trim() ?? "",
+            Isin          : GetStockEvaluationIsin(row),
+            Ticker        : AsString(Cell(row, ColEvTicker))?.Trim() ?? "",
+            Name          : AsString(Cell(row, ColEvName))?.Trim() ?? "",
+            Country       : AsString(Cell(row, ColEvCountry))?.Trim() ?? "",
+            Sector        : AsString(Cell(row, ColEvSector))?.Trim() ?? "",
+            CapSize       : capSize,
+            Envelope      : envelope,
+            Type          : type,
+            EvaluationDate: date.Value,
+            Score         : (int)score.Value,
+            ScoreMax      : (int)scoreMax.Value,
+            Verdict       : verdict,
+            EntryPrice    : AsDecimalOrNull(Cell(row, ColEvEntryPrice)),
+            Currency      : string.IsNullOrEmpty(currency) ? null : currency,
+            Summary       : AsString(Cell(row, ColEvSummary)) ?? "",
+            IsArchived    : IsStockEvaluationArchived(row));
+    }
+
+    public static string? GetStockEvaluationDetailsJson(IReadOnlyList<object> row)
+        => AsString(Cell(row, ColEvDetailsJson)) is { Length: > 0 } json ? json : null;
+
+    public static string? GetStockEvaluationReport(IReadOnlyList<object> row)
+        => AsString(Cell(row, ColEvReportMarkdown)) is { Length: > 0 } report ? report : null;
+
+    /// <summary>Throws <see cref="JsonException"/> when the cell does not hold the expected JSON.</summary>
+    public static MoatDetails? DeserializeMoatDetails(string json)
+        => JsonSerializer.Deserialize<MoatDetails>(json, DetailsJsonOptions);
+
+    public static string SerializeMoatDetails(MoatDetails details)
+        => JsonSerializer.Serialize(details, DetailsJsonOptions);
+
+    /// <summary>The 19 cells (A–S) of a new row. Dates are written as <c>yyyy-MM-dd</c> text, empty values as "".</summary>
+    public static IReadOnlyList<object> ToStockEvaluationRow(StockEvaluation evaluation)
+    {
+        var row = new object[StockEvaluationColumnCount];
+        row[ColEvId]             = evaluation.EvaluationId;
+        row[ColEvIsin]           = evaluation.Isin;
+        row[ColEvTicker]         = evaluation.Ticker;
+        row[ColEvName]           = evaluation.Name;
+        row[ColEvCountry]        = evaluation.Country;
+        row[ColEvSector]         = evaluation.Sector;
+        row[ColEvCapSize]        = evaluation.CapSize.ToString();
+        row[ColEvEnvelope]       = evaluation.Envelope.ToString();
+        row[ColEvType]           = evaluation.Type.ToString();
+        row[ColEvDate]           = evaluation.EvaluationDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        row[ColEvScore]          = evaluation.Score;
+        row[ColEvScoreMax]       = evaluation.ScoreMax;
+        row[ColEvVerdict]        = evaluation.Verdict.ToString();
+        row[ColEvEntryPrice]     = (object?)evaluation.EntryPrice ?? "";
+        row[ColEvCurrency]       = evaluation.Currency ?? "";
+        row[ColEvSummary]        = evaluation.Summary;
+        row[ColEvDetailsJson]    = evaluation.Details is null ? "" : SerializeMoatDetails(evaluation.Details);
+        row[ColEvIsArchived]     = evaluation.IsArchived;
+        row[ColEvReportMarkdown] = evaluation.ReportMarkdown ?? "";
+        return row;
+    }
 
     // --- AssetType reference ---
 
@@ -247,6 +365,28 @@ internal static class SheetMappers
         int i    => DateOnly.FromDateTime(SheetsEpoch.AddDays(i)),
         _        => DateOnly.Parse(AsString(v)!)
     };
+
+    // Same as AsDate, but a cell edited by hand into an unreadable date gives null instead of throwing.
+    private static DateOnly? AsDateOrNull(object? v) => v switch
+    {
+        null or "" => null,
+        double or long or int => AsDate(v),
+        _ => DateOnly.TryParseExact(AsString(v)!.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
+    };
+
+    private static bool AsBool(object? v) => v switch
+    {
+        bool b   => b,
+        string s => string.Equals(s.Trim(), "TRUE", StringComparison.OrdinalIgnoreCase),
+        _        => false
+    };
+
+    private static bool TryParseEnum<TEnum>(object? v, out TEnum value) where TEnum : struct, Enum
+    {
+        var name = Enum.GetNames<TEnum>().FirstOrDefault(n => string.Equals(n, AsString(v)?.Trim(), StringComparison.OrdinalIgnoreCase));
+        value = name is null ? default : Enum.Parse<TEnum>(name);
+        return name is not null;
+    }
 
     private static decimal AsDecimalOrZero(object? v) => AsDecimalOrNull(v) ?? 0m;
 
