@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Regenere src/Frontend/Client/wwwroot/docs/presentation.pdf a partir de Docs/Presentation.md."""
+"""Regenere src/Frontend/Client/wwwroot/docs/presentation.pdf a partir de Docs/Presentation.md,
+puis le recopie dans Docs/Presentation.pdf."""
 import base64
 import json
 import mimetypes
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +15,8 @@ import markdown
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_MD = REPO_ROOT / "Docs" / "Presentation.md"
 OUTPUT_PDF = REPO_ROOT / "src" / "Frontend" / "Client" / "wwwroot" / "docs" / "presentation.pdf"
+# The site serves OUTPUT_PDF; the repository keeps a copy next to the Markdown source, which must not drift.
+DOCS_COPY_PDF = REPO_ROOT / "Docs" / "Presentation.pdf"
 TMP_HTML = REPO_ROOT / ".claude" / "hooks" / "_presentation_tmp.html"
 
 CSS = """
@@ -129,7 +133,9 @@ def main() -> int:
         print("Echec generation PDF:", result.stderr, file=sys.stderr)
         return 1
 
-    print(f"presentation.pdf regenere ({OUTPUT_PDF})")
+    shutil.copyfile(OUTPUT_PDF, DOCS_COPY_PDF)
+
+    print(f"presentation.pdf regenere ({OUTPUT_PDF}) et recopie ({DOCS_COPY_PDF})")
     return 0
 
 
