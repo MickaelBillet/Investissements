@@ -2,6 +2,7 @@ using System.Text.Json;
 using InvestissementsDashboard.Api.Services;
 using InvestissementsDashboard.Api.Services.Mcp;
 using InvestissementsDashboard.Api.Validation;
+using InvestissementsDashboard.GoogleSheets;
 using InvestissementsDashboard.Shared.Models.Evaluations;
 using InvestissementsDashboard.Shared.Mcp;
 using InvestissementsDashboard.Shared.Models;
@@ -407,6 +408,26 @@ public class McpHandlerTests
         await handler.HandleAsync(Request("tools/call", new { name = "get_stock_evaluations" }), default);
 
         evaluations.Verify(s => s.GetRankingAsync(new EvaluationRankingFilter(null, null, null), false, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("save_stock_evaluation")]
+    [InlineData("get_stock_evaluations")]
+    public async Task HandleAsync_StockEvaluationTool_WhenSheetIsMissing_ReturnsErrorNamingTheSheet(string tool)
+    {
+        var missing     = new SheetNotFoundException("StockEvaluations", new InvalidOperationException("Unable to parse range"));
+        var evaluations = new Mock<IStockEvaluationService>();
+        evaluations.Setup(s => s.SaveAsync(It.IsAny<StockEvaluationInput>(), It.IsAny<CancellationToken>())).ThrowsAsync(missing);
+        evaluations.Setup(s => s.GetRankingAsync(It.IsAny<EvaluationRankingFilter?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+                   .ThrowsAsync(missing);
+
+        var handler  = CreateHandler(evaluations: evaluations);
+        var response = await handler.HandleAsync(Request("tools/call", new { name = tool, arguments = new { } }), default);
+
+        Assert.NotNull(response.Error);
+        Assert.Equal(JsonRpcErrors.InternalError, response.Error!.Code);
+        Assert.Contains("StockEvaluations", response.Error.Message);
+        Assert.Contains("introuvable", response.Error.Message);
     }
 
     [Fact]

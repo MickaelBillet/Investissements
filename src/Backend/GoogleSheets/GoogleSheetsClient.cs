@@ -1,3 +1,5 @@
+using System.Net;
+using Google;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Services;
 using Google.Apis.Sheets.v4;
@@ -50,7 +52,7 @@ public sealed class GoogleSheetsClient : IGoogleSheetsClient, IDisposable
         // what Apps Script's getValues() returns, unlike the API's formatted-string default.
         request.ValueRenderOption = SpreadsheetsResource.ValuesResource.GetRequest.ValueRenderOptionEnum.UNFORMATTEDVALUE;
 
-        var response = await request.ExecuteAsync(ct);
+        var response = await ExecuteAsync(sheetName, () => request.ExecuteAsync(ct));
 
         return response.Values?
             .Select(row => (IReadOnlyList<object>)row.ToList())
@@ -68,7 +70,7 @@ public sealed class GoogleSheetsClient : IGoogleSheetsClient, IDisposable
         request.ValueInputOption = SpreadsheetsResource.ValuesResource.AppendRequest.ValueInputOptionEnum.RAW;
         request.InsertDataOption = SpreadsheetsResource.ValuesResource.AppendRequest.InsertDataOptionEnum.INSERTROWS;
 
-        await request.ExecuteAsync(ct);
+        await ExecuteAsync(sheetName, () => request.ExecuteAsync(ct));
     }
 
     public async Task UpdateCellsAsync(string sheetName, IReadOnlyList<SheetCellUpdate> updates, CancellationToken ct = default)
@@ -87,10 +89,29 @@ public sealed class GoogleSheetsClient : IGoogleSheetsClient, IDisposable
             }).ToList()
         };
 
-        await _sheetsService.Spreadsheets.Values.BatchUpdate(body, _sheetId).ExecuteAsync(ct);
+        var request = _sheetsService.Spreadsheets.Values.BatchUpdate(body, _sheetId);
+        await ExecuteAsync(sheetName, () => request.ExecuteAsync(ct));
     }
 
     public void Dispose() => _sheetsService.Dispose();
+
+    private static async Task<T> ExecuteAsync<T>(string sheetName, Func<Task<T>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (GoogleApiException ex) when (IsMissingSheet(ex))
+        {
+            throw new SheetNotFoundException(sheetName, ex);
+        }
+    }
+
+    // Google has no dedicated error for a missing tab: it rejects the range as unparseable. Every range built here is
+    // well formed, so the only part it can fail to resolve is the tab name.
+    internal static bool IsMissingSheet(GoogleApiException ex)
+        => ex.HttpStatusCode == HttpStatusCode.BadRequest
+           && (ex.Error?.Message ?? ex.Message).Contains("Unable to parse range", StringComparison.OrdinalIgnoreCase);
 
     private static void EnsureWritable(string sheetName)
     {

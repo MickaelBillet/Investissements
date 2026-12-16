@@ -1,6 +1,7 @@
 using System.Text.Json;
 using InvestissementsDashboard.Api.Mcp;
 using InvestissementsDashboard.Api.Validation;
+using InvestissementsDashboard.GoogleSheets;
 using InvestissementsDashboard.Shared.Mcp;
 using InvestissementsDashboard.Shared.Models.Evaluations;
 using Microsoft.Extensions.Logging;
@@ -41,13 +42,13 @@ internal sealed class McpService : IMcpService
     public Task<JsonRpcResponse> HandleAsync(JsonRpcRequest request, CancellationToken ct)
         => request.Method switch
         {
-            "initialize"         => HandleInitializeAsync(request),
-            "tools/list"         => HandleToolsListAsync(request),
-            "tools/call"         => HandleToolsCallAsync(request, ct),
+            "initialize"         => this.HandleInitializeAsync(request),
+            "tools/list"         => this.HandleToolsListAsync(request),
+            "tools/call"         => this.HandleToolsCallAsync(request, ct),
             _                    => Task.FromResult(MethodNotFound(request.Id))
         };
 
-    private static Task<JsonRpcResponse> HandleInitializeAsync(JsonRpcRequest request)
+    private Task<JsonRpcResponse> HandleInitializeAsync(JsonRpcRequest request)
     {
         var result = new McpInitializeResult(
             ProtocolVersion: "2024-11-05",
@@ -56,7 +57,7 @@ internal sealed class McpService : IMcpService
         return Task.FromResult(Ok(request.Id, result));
     }
 
-    private static Task<JsonRpcResponse> HandleToolsListAsync(JsonRpcRequest request)
+    private Task<JsonRpcResponse> HandleToolsListAsync(JsonRpcRequest request)
         => Task.FromResult(Ok(request.Id, new McpToolsListResult(McpToolRegistry.Tools)));
 
     private async Task<JsonRpcResponse> HandleToolsCallAsync(JsonRpcRequest request, CancellationToken ct)
@@ -132,6 +133,12 @@ internal sealed class McpService : IMcpService
         catch (ArgumentException ex)
         {
             return Error(request.Id, JsonRpcErrors.InvalidParams, ex.Message);
+        }
+        catch (SheetNotFoundException ex)
+        {
+            _logger.LogError(ex, "Sheet '{Sheet}' is missing while calling tool '{Tool}'.", ex.SheetName, toolName);
+            return Error(request.Id, JsonRpcErrors.InternalError,
+                $"Onglet « {ex.SheetName} » introuvable dans le Google Sheet : vérifier qu'il existe et que son nom est exact, sans espace au début ni à la fin.");
         }
         catch (HttpRequestException ex)
         {
