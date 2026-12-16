@@ -261,7 +261,7 @@ Une ligne par évaluation d'action (historique conservé : une nouvelle évaluat
 | 9 | J | `EvaluationDate` | Texte `yyyy-MM-dd` (date du jour par défaut, ou date d'origine d'une analyse ancienne) |
 | 10 | K | `Score` | Entier, 0 à `ScoreMax` |
 | 11 | L | `ScoreMax` | 90 pour la grille moat (9 critères sur 10) |
-| 12 | M | `Verdict` | `Go` / `NoGo` (seuil GO : 64) |
+| 12 | M | `Verdict` | `Go` (score d'au moins 64, vérifié à l'enregistrement) / `ConditionalGo` (attendre un prix ou un catalyseur) / `Neutral` (qualité sans catalyseur) / `NoGo` |
 | 13 | N | `EntryPrice` | Prix d'entrée, peut être vide |
 | 14 | O | `Currency` | Devise des prix, peut être vide |
 | 15 | P | `Summary` | Synthèse de 2-3 lignes |

@@ -1,5 +1,6 @@
 using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Mcp;
+using InvestissementsDashboard.Shared.Models.Evaluations;
 
 namespace InvestissementsDashboard.Api.Mcp;
 
@@ -51,7 +52,7 @@ internal static class McpToolRegistry
             NoParams(), ReadOnly),
 
         new("save_stock_evaluation",
-            "Saves a stock evaluation scored with the 9-point moat grid (each criterion out of 10, total out of 90, GO from 64) "
+            "Saves a stock evaluation scored with the 9-point moat grid (each criterion out of 10, total out of 90) "
             + "in the StockEvaluations sheet. Every save adds a row: the history is kept. Saving a stock removed from the "
             + "ranking puts it back. If the input is refused, the result lists every problem: fix them all and call again.",
             SaveStockEvaluationSchema(),
@@ -112,7 +113,13 @@ internal static class McpToolRegistry
                 ["evaluationDate"] = Text("Date of the analysis, yyyy-MM-dd. Omit for today; set it to export an older analysis."),
                 ["score"]          = new { type = "integer", minimum = 0, maximum = MoatCriteria.ScoreMax, description = "Total score." },
                 ["scoreMax"]       = new { type = "integer", @enum = new[] { MoatCriteria.ScoreMax } },
-                ["verdict"]        = new { type = "string", @enum = new[] { "Go", "NoGo" } },
+                ["verdict"]        = new
+                {
+                    type = "string",
+                    @enum = Enum.GetNames<MoatVerdict>(),
+                    description = $"Go: buy, refused below a score of {MoatCriteria.GoThreshold}. ConditionalGo: wait for a price or a catalyst. "
+                        + "Neutral: good quality but no catalyst. NoGo: do not buy."
+                },
                 ["entryPrice"]     = new { type = "number", description = "Target entry price." },
                 ["currency"]       = Text("Currency of the prices (e.g. EUR, USD, GBX)."),
                 ["summary"]        = Text("Summary in 2-3 lines."),
@@ -156,7 +163,7 @@ internal static class McpToolRegistry
         type = "object",
         properties = new Dictionary<string, object>
         {
-            ["verdict"]        = new { type = "string", @enum = new[] { "Go", "NoGo" }, description = "Only stocks with this verdict." },
+            ["verdict"]        = new { type = "string", @enum = Enum.GetNames<MoatVerdict>(), description = "Only stocks with this verdict." },
             ["inPortfolio"]    = new { type = "boolean", description = "Only stocks held (true) or not held (false)." },
             ["inWatchlist"]    = new { type = "boolean", description = "Only stocks in the watchlist (true) or not (false)." },
             ["includeDetails"] = new { type = "boolean", description = "Adds the criteria, valuation, catalysts and counter-thesis of the latest evaluation (never the full report). Default false." }
