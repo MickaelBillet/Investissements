@@ -71,7 +71,11 @@ internal static class StockEvaluationValidator
         var type      = ParseEnum<EvaluationType>(input.Type, "type", errors);
         var capSize   = ParseEnum<CapSize>(input.CapSize, "capSize", errors);
         var envelope  = ParseEnum<Envelope>(input.Envelope, "envelope", errors);
-        var verdict   = ParseEnum<MoatVerdict>(input.Verdict, "verdict", errors);
+
+        // An unreadable verdict falls back to Go, the enum's default: it must not also be reported as below the threshold.
+        var errorsBeforeVerdict = errors.Count;
+        var verdict             = ParseEnum<MoatVerdict>(input.Verdict, "verdict", errors);
+        var isVerdictReadable   = errors.Count == errorsBeforeVerdict;
 
         var date = today;
         if (!string.IsNullOrWhiteSpace(input.EvaluationDate))
@@ -93,6 +97,8 @@ internal static class StockEvaluationValidator
         }
         else if (score < 0 || score > scoreMax)
             errors.Add($"Score {score} hors bornes : attendu entre 0 et {scoreMax}.");
+        else if (isVerdictReadable && verdict == MoatVerdict.Go && score < MoatCriteria.GoThreshold)
+            errors.Add($"Le verdict « {MoatVerdict.Go} » demande un score d'au moins {MoatCriteria.GoThreshold} : il est de {score}.");
 
         if (input.EntryPrice is < 0)
             errors.Add("« entryPrice » ne peut pas être négatif.");

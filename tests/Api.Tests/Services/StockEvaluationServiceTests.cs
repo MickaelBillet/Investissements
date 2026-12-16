@@ -173,6 +173,22 @@ public class StockEvaluationServiceTests
         Assert.Equal(Porr, Assert.Single(ranking).Isin);
     }
 
+    [Theory]
+    [InlineData(MoatVerdict.ConditionalGo, Convatec)]
+    [InlineData(MoatVerdict.Neutral, Porr)]
+    public async Task GetRankingAsync_IntermediateVerdicts_AreReadAndFiltered(MoatVerdict verdict, string expectedIsin)
+    {
+        SheetContains(
+            Row(Convatec, "2026-12-12", 70, verdict: "ConditionalGo"),
+            Row(Porr, "2026-12-12", 66, verdict: "Neutral"),
+            Row(Essilor, "2026-12-12", 66, verdict: "Go"));
+
+        var row = Assert.Single(await CreateService().GetRankingAsync(new EvaluationRankingFilter(verdict)));
+
+        Assert.Equal(expectedIsin, row.Isin);
+        Assert.Equal(verdict, row.Verdict);
+    }
+
     [Fact]
     public async Task GetRankingAsync_IncludeDetails_AddsDetailsWithoutReport()
     {
@@ -287,6 +303,17 @@ public class StockEvaluationServiceTests
         Assert.DoesNotContain("Rapport", (string)appended[16]);
         Assert.Equal(false, appended[17]);
         Assert.Equal("# Rapport", appended[18]);
+    }
+
+    [Fact]
+    public async Task SaveAsync_ConditionalGo_WritesTheVerdictName()
+    {
+        SheetContains();
+
+        await CreateService().SaveAsync(StockEvaluationValidatorTests.ValidInput(verdict: "ConditionalGo"));
+
+        _sheets.Verify(s => s.AppendRowAsync(
+            Sheet, It.Is<IReadOnlyList<object>>(row => Equals(row[12], "ConditionalGo")), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

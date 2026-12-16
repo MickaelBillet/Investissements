@@ -361,7 +361,7 @@ Endpoint MCP (Model Context Protocol) — JSON-RPC 2.0. Permet à Claude Code d'
 | `get_snapshot_history` | — | `ISnapshotService.GetHistoryAsync` |
 | `get_geography_distribution` | `assetClass` (`Stocks`\|`Bonds`) | `IGeographyService.GetDistributionAsync` |
 | `get_watchlist` | — | `IWatchlistService.GetAllAsync` — liste `{ name, isin }` de l'onglet `Watchlist` (lignes sans nom ignorées) |
-| `get_stock_evaluations` | `verdict` (`Go`\|`NoGo`), `inPortfolio`, `inWatchlist`, `includeDetails` (booléens, tous facultatifs) | `IStockEvaluationService.GetRankingAsync` — classement (§2.17) ; `includeDetails` ajoute `details`, sans le rapport complet |
+| `get_stock_evaluations` | `verdict` (`Go`\|`ConditionalGo`\|`Neutral`\|`NoGo`), `inPortfolio`, `inWatchlist`, `includeDetails` (booléens, tous facultatifs) | `IStockEvaluationService.GetRankingAsync` — classement (§2.17) ; `includeDetails` ajoute `details`, sans le rapport complet |
 | `save_stock_evaluation` | évaluation (§2.18) | `IStockEvaluationService.SaveAsync` — **seul outil qui écrit** |
 
 Chaque outil porte `annotations` : `{ "readOnlyHint": true }`, sauf `save_stock_evaluation` (`{ "readOnlyHint": false, "destructiveHint": false }`).
@@ -551,7 +551,7 @@ Historique complet d'un ISIN (casse indifférente), archivées comprises, de la 
 | Aucune évaluation pour cet ISIN | `404` |
 | Exception inattendue | `500` |
 
-**Entrée de `save_stock_evaluation`** (arguments MCP) : `isin`, `ticker`, `name`, `country`, `sector`, `capSize` (`Small`/`Mid`/`Large`), `envelope` (`PEA`/`CTO`), `type` (`Moat`), `evaluationDate` (facultative, `yyyy-MM-dd`, défaut : aujourd'hui, jamais dans le futur), `score`, `scoreMax` (facultatif, 90), `verdict` (`Go`/`NoGo`), `entryPrice`, `currency`, `summary`, et `details` : `criteria` (les 9 clés `switchingCost`, `pricingPower`, `growthNature`, `guidanceTrack`, `competition`, `revenueGrowth7`, `freeCashFlow`, `roe15`, `netDebtEbitda2`, chacune `{ score 0–10, comment, partialData }`), `decorrelation`, `valuation`, `catalysts`, `counterThesis`, `reportMarkdown`. Obligatoires : `isin`, `name`, `capSize`, `envelope`, `type`, `score`, `verdict`, `summary`, `details.criteria`. Le rapport est rangé dans sa propre colonne ; le reste de `details` dans `DetailsJson`. Chaque cellule fait au plus 50 000 caractères. Une action archivée qui est enregistrée de nouveau voit toutes ses lignes désarchivées. Réponse en succès : `{ evaluationId, isin, name, evaluationDate, score, scoreMax, verdict }`.
+**Entrée de `save_stock_evaluation`** (arguments MCP) : `isin`, `ticker`, `name`, `country`, `sector`, `capSize` (`Small`/`Mid`/`Large`), `envelope` (`PEA`/`CTO`), `type` (`Moat`), `evaluationDate` (facultative, `yyyy-MM-dd`, défaut : aujourd'hui, jamais dans le futur), `score`, `scoreMax` (facultatif, 90), `verdict` (`Go`/`ConditionalGo`/`Neutral`/`NoGo` ; `Go` est refusé sous un score de 64), `entryPrice`, `currency`, `summary`, et `details` : `criteria` (les 9 clés `switchingCost`, `pricingPower`, `growthNature`, `guidanceTrack`, `competition`, `revenueGrowth7`, `freeCashFlow`, `roe15`, `netDebtEbitda2`, chacune `{ score 0–10, comment, partialData }`), `decorrelation`, `valuation`, `catalysts`, `counterThesis`, `reportMarkdown`. Obligatoires : `isin`, `name`, `capSize`, `envelope`, `type`, `score`, `verdict`, `summary`, `details.criteria`. Le rapport est rangé dans sa propre colonne ; le reste de `details` dans `DetailsJson`. Chaque cellule fait au plus 50 000 caractères. Une action archivée qui est enregistrée de nouveau voit toutes ses lignes désarchivées. Réponse en succès : `{ evaluationId, isin, name, evaluationDate, score, scoreMax, verdict }`.
 
 ### 2.19 `DELETE /api/evaluations/{isin}`
 
@@ -602,7 +602,7 @@ Les DTOs sont définis dans le projet `Shared` et partagés avec le Blazor WASM.
 | `StockEvaluation` | `src/Common/Shared/Models/Evaluations/StockEvaluation.cs` | evaluationId, isin, ticker, name, country, sector, capSize, envelope, type, evaluationDate, score, scoreMax, verdict, entryPrice?, currency?, summary, isArchived, details?, reportMarkdown? |
 | `EvaluationRankingRow` | `src/Common/Shared/Models/Evaluations/EvaluationRankingRow.cs` | champs d'identité et de score de `StockEvaluation` (sans id ni archivage), previousScore?, previousEvaluationDate?, inPortfolio, inWatchlist, details? |
 | `MoatDetails` / `MoatCriterion` / `MoatValuation` | `src/Common/Shared/Models/Evaluations/MoatDetails.cs` | criteria (clé → score, comment, partialData), decorrelation?, valuation? (price?, per?, evEbitda?, entryPrice?), catalysts, counterThesis |
-| Enums `EvaluationType`, `MoatVerdict`, `CapSize`, `Envelope` | `src/Common/Shared/Models/Evaluations/` | sérialisés en noms (`Moat` ; `Go`/`NoGo` ; `Small`/`Mid`/`Large` ; `PEA`/`CTO`) |
+| Enums `EvaluationType`, `MoatVerdict`, `CapSize`, `Envelope` | `src/Common/Shared/Models/Evaluations/` | sérialisés en noms (`Moat` ; `Go`/`ConditionalGo`/`Neutral`/`NoGo` ; `Small`/`Mid`/`Large` ; `PEA`/`CTO`) |
 | `AggregateDto` | `src/Common/Shared/Models/AggregateDto.cs` | agrégat par groupe (name, totalPurchases?, totalSales?, dividends?, currentTotal, hasIncompleteData, unrealizedGain?, yield?, roi?, weightInGroup, weightInPortfolio) |
 
 > Les champs suffixés `?` sont nullable — `null` quand la valeur est indisponible ou non calculable.

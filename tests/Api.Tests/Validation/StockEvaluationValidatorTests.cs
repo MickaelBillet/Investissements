@@ -105,7 +105,32 @@ public class StockEvaluationValidatorTests
     public void Validate_ScoreAtBounds_IsAccepted(int score)
         => Assert.Equal(score, StockEvaluationValidator.Validate(ValidInput(score: score), "id", Today).Score);
 
+    [Theory]
+    [InlineData("Go", 64, MoatVerdict.Go)]
+    [InlineData("ConditionalGo", 63, MoatVerdict.ConditionalGo)]
+    [InlineData("ConditionalGo", 70, MoatVerdict.ConditionalGo)]
+    [InlineData("Neutral", 63, MoatVerdict.Neutral)]
+    [InlineData("neutral", 70, MoatVerdict.Neutral)]
+    [InlineData("NoGo", 63, MoatVerdict.NoGo)]
+    [InlineData("NoGo", 70, MoatVerdict.NoGo)]
+    public void Validate_VerdictAllowedForScore_IsAccepted(string verdict, int score, MoatVerdict expected)
+        => Assert.Equal(expected, StockEvaluationValidator.Validate(ValidInput(verdict: verdict, score: score), "id", Today).Verdict);
+
     // --- Refusals ---
+
+    [Fact]
+    public void Validate_GoBelowThreshold_IsRefused()
+        => Assert.Contains("au moins 64", Assert.Single(Refused(ValidInput(verdict: "Go", score: 63)).Errors));
+
+    [Fact]
+    public void Validate_UnknownVerdictWithLowScore_ReportsOnlyTheVerdict()
+        => Assert.Contains("« verdict »", Assert.Single(Refused(ValidInput(verdict: "Maybe", score: 30)).Errors));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(-1)]
+    public void Validate_GoWithUnusableScore_ReportsOnlyTheScore(int? score)
+        => Assert.DoesNotContain("au moins 64", Assert.Single(Refused(ValidInput(verdict: "Go", score: score)).Errors));
 
     [Fact]
     public void Validate_InvalidIsin_IsRefusedWithExplicitMessage()

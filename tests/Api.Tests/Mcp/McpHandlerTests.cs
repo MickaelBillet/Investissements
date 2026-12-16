@@ -114,6 +114,21 @@ public class McpHandlerTests
         }
     }
 
+    [Theory]
+    [InlineData("save_stock_evaluation")]
+    [InlineData("get_stock_evaluations")]
+    public async Task HandleAsync_ToolsList_AnnouncesEveryVerdict(string toolName)
+    {
+        var response = await CreateHandler().HandleAsync(Request("tools/list"), default);
+
+        var tool   = AssertSuccessResult<McpToolsListResult>(response).Tools.Single(t => t.Name == toolName);
+        var schema = JsonSerializer.SerializeToElement(tool.InputSchema, McpJsonOptions.Default);
+        var values = schema.GetProperty("properties").GetProperty("verdict").GetProperty("enum")
+            .EnumerateArray().Select(v => v.GetString());
+
+        Assert.Equal(["Go", "ConditionalGo", "Neutral", "NoGo"], values);
+    }
+
     // --- tools/call happy paths ---
 
     [Fact]
