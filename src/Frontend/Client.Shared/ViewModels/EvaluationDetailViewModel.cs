@@ -10,6 +10,10 @@ public class EvaluationDetailViewModel(IEvaluationService evaluationService, ILo
 {
     private CancellationTokenSource? _newsCts;
 
+    // The view model is scoped, and the MAUI host has a single scope for the life of the app: answers kept here
+    // last the session, so that coming back to a stock does not cost another News run.
+    private readonly Dictionary<string, string> _newsByIsin = new(StringComparer.Ordinal);
+
     public string?  Isin      { get; private set; }
     public bool     IsLoading { get; private set; }
     public bool     NotFound  { get; private set; }
@@ -28,6 +32,7 @@ public class EvaluationDetailViewModel(IEvaluationService evaluationService, ILo
         // The view model is scoped: a visit to another stock must not show the previous one, even briefly.
         Isin = isin;
         ResetNews();
+        NewsResponse = _newsByIsin.GetValueOrDefault(NewsKey(isin));
         IsLoading = true;
         NotFound = false;
         Error = null;
@@ -60,7 +65,10 @@ public class EvaluationDetailViewModel(IEvaluationService evaluationService, ILo
     public string? NewsResponse    { get; private set; }
     public string? NewsError       { get; private set; }
 
-    /// <summary>Runs the News agent on demand: each run costs tokens, and its answer is not stored.</summary>
+    /// <summary>
+    /// Runs the News agent on demand: each run costs tokens. A successful answer is kept for the session,
+    /// never written to the sheet; a failed or cancelled run leaves the previous answer for the next visit.
+    /// </summary>
     public async Task LaunchNewsAsync()
     {
         if (agentRunner is null || Latest is not { } latest || IsNewsRunning) return;
@@ -72,7 +80,11 @@ public class EvaluationDetailViewModel(IEvaluationService evaluationService, ILo
         {
             var response = await agentRunner.RunAsync(AgentChoice.News, latest.Name, latest.Isin, cts.Token);
             // The user may have moved to another stock meanwhile.
-            if (cts == _newsCts) NewsResponse = response;
+            if (cts == _newsCts)
+            {
+                NewsResponse = response;
+                _newsByIsin[NewsKey(latest.Isin)] = response;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -90,6 +102,9 @@ public class EvaluationDetailViewModel(IEvaluationService evaluationService, ILo
     }
 
     public void CancelNews() => _newsCts?.Cancel();
+
+    // A link may carry the ISIN in lower case or with spaces: it must still find the answer of the same stock.
+    private static string NewsKey(string isin) => isin.Replace(" ", string.Empty).ToUpperInvariant();
 
     private void ResetNews()
     {

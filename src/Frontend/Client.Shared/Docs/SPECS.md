@@ -252,7 +252,7 @@ S'ouvre à droite sans quitter le classement ; contenu chargé à l'ouverture (d
 
 En-tête (nom ; ticker · ISIN · pays · secteur traduit comme au §11.1 · enveloppe (PEA, CTO ou Assurance vie) · taille), détail commun (§11.5) de la dernière évaluation, et historique de toutes ses évaluations (date, score, verdict), les évaluations archivées étant grisées. Une action retirée du classement reste consultable depuis un lien, avec un bandeau qui le signale. ISIN inconnu : « Aucune évaluation pour cette action. »
 
-**Application Windows uniquement :** un panneau « Actualités » lance l'agent Actualités sur demande (nom et ISIN de l'action), avec progression et bouton Annuler ; la réponse est affichée mais jamais enregistrée. Quitter la page ou changer d'action annule la recherche. Absent du site.
+**Application Windows uniquement :** un panneau « Actualités » lance l'agent Actualités sur demande (nom et ISIN de l'action), avec progression et bouton Annuler ; la réponse est affichée mais jamais enregistrée. Elle est conservée pendant la session : en revenant sur l'action, elle réapparaît sans nouvelle recherche, jusqu'à la fermeture de l'application ; une nouvelle recherche la remplace, une recherche en erreur ou annulée la laisse en place pour la visite suivante. Quitter la page ou changer d'action pendant une recherche l'annule, et rien n'est conservé. Absent du site.
 
 ### 11.4 Comparaison
 

@@ -158,4 +158,55 @@ public class EvaluationDetailViewModelTests
 
         Assert.Null(vm.NewsResponse);
     }
+
+    [Fact]
+    public async Task LoadAsync_BackToAStockWithNews_RestoresTheResponseWithoutRunningAgain()
+    {
+        var runner = new Mock<IAgentRunner>();
+        runner.Setup(r => r.RunAsync(It.IsAny<AgentChoice>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("- Nouvelle");
+        var vm = await LoadedVm(runner);
+        await vm.LaunchNewsAsync();
+        await vm.LoadAsync("XX0000000002");
+
+        await vm.LoadAsync("xx0000000001");
+
+        Assert.Equal("- Nouvelle", vm.NewsResponse);
+        runner.Verify(r => r.RunAsync(It.IsAny<AgentChoice>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task LaunchNewsAsync_FailureAfterASuccess_KeepsTheStoredResponseForTheNextVisit()
+    {
+        var runner = new Mock<IAgentRunner>();
+        runner.SetupSequence(r => r.RunAsync(It.IsAny<AgentChoice>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("- Nouvelle")
+            .ThrowsAsync(new InvalidOperationException("quota"));
+        var vm = await LoadedVm(runner);
+        await vm.LaunchNewsAsync();
+
+        await vm.LaunchNewsAsync();
+        Assert.Contains("quota", vm.NewsError);
+        await vm.LoadAsync("XX0000000001");
+
+        Assert.Equal("- Nouvelle", vm.NewsResponse);
+        Assert.Null(vm.NewsError);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhileNewsRunning_CancelsAndKeepsNothing()
+    {
+        var runner = new Mock<IAgentRunner>();
+        runner.Setup(r => r.RunAsync(It.IsAny<AgentChoice>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns((AgentChoice _, string _, string? _, CancellationToken ct) => Task.Delay(Timeout.Infinite, ct).ContinueWith<string>(_ => throw new OperationCanceledException(ct), TaskScheduler.Default));
+        var vm = await LoadedVm(runner);
+        var running = vm.LaunchNewsAsync();
+
+        await vm.LoadAsync("XX0000000002");
+        await running;
+        await vm.LoadAsync("XX0000000001");
+
+        Assert.Null(vm.NewsResponse);
+        Assert.False(vm.IsNewsRunning);
+    }
 }
