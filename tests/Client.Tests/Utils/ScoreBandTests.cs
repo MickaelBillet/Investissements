@@ -54,4 +54,12 @@ public class ScoreBandTests
         foreach (var status in Enum.GetValues<EvaluationStatus>())
             Assert.NotEqual(ScoreBand.StatusKey(status), TestData.Translate(ScoreBand.StatusKey(status)));
     }
+
+    [Fact]
+    public void EnvelopeKey_EveryEnvelope_HasATranslation()
+    {
+        foreach (var envelope in Enum.GetValues<Envelope>())
+            Assert.NotEqual(ScoreBand.EnvelopeKey(envelope), TestData.Translate(ScoreBand.EnvelopeKey(envelope)));
+        Assert.Equal("Assurance vie", TestData.Translate(ScoreBand.EnvelopeKey(Envelope.LifeInsurance)));
+    }
 }

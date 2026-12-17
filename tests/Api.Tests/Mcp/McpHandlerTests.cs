@@ -3,6 +3,7 @@ using InvestissementsDashboard.Api.Services;
 using InvestissementsDashboard.Api.Services.Mcp;
 using InvestissementsDashboard.Api.Validation;
 using InvestissementsDashboard.GoogleSheets;
+using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Models.Evaluations;
 using InvestissementsDashboard.Shared.Mcp;
 using InvestissementsDashboard.Shared.Models;
@@ -127,6 +128,46 @@ public class McpHandlerTests
             .EnumerateArray().Select(v => v.GetString());
 
         Assert.Equal(["Go", "ConditionalGo", "Neutral", "NoGo"], values);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ToolsList_SaveEvaluationAnnouncesEveryEnvelope()
+    {
+        var response = await CreateHandler().HandleAsync(Request("tools/list"), default);
+
+        var tool   = AssertSuccessResult<McpToolsListResult>(response).Tools.Single(t => t.Name == "save_stock_evaluation");
+        var schema = JsonSerializer.SerializeToElement(tool.InputSchema, McpJsonOptions.Default);
+        var values = schema.GetProperty("properties").GetProperty("envelope").GetProperty("enum")
+            .EnumerateArray().Select(v => v.GetString());
+
+        Assert.Equal(["PEA", "CTO", "LifeInsurance"], values);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ToolsList_SaveEvaluationAsksForVerbatimTexts()
+    {
+        var response = await CreateHandler().HandleAsync(Request("tools/list"), default);
+
+        var tool    = AssertSuccessResult<McpToolsListResult>(response).Tools.Single(t => t.Name == "save_stock_evaluation");
+        var details = JsonSerializer.SerializeToElement(tool.InputSchema, McpJsonOptions.Default)
+            .GetProperty("properties").GetProperty("details").GetProperty("properties");
+        var comment = details.GetProperty("criteria").GetProperty("properties")
+            .GetProperty(MoatCriteria.Keys[0]).GetProperty("properties").GetProperty("comment");
+
+        string[] descriptions =
+        [
+            comment.GetProperty("description").GetString()!,
+            details.GetProperty("decorrelation").GetProperty("description").GetString()!,
+            details.GetProperty("catalysts").GetProperty("items").GetProperty("description").GetString()!,
+            details.GetProperty("counterThesis").GetProperty("items").GetProperty("description").GetString()!
+        ];
+
+        Assert.All(descriptions, d =>
+        {
+            Assert.Contains("verbatim", d);
+            Assert.Contains("complete French sentences", d);
+            Assert.DoesNotContain("Short", d);
+        });
     }
 
     // --- tools/call happy paths ---

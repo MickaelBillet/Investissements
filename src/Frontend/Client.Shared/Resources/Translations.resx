@@ -57,7 +57,7 @@
   <data name="Infrastructure"           xml:space="preserve"><value>Infrastructure</value></data>
   <data name="Automotive"               xml:space="preserve"><value>Automobile</value></data>
   <data name="Government"               xml:space="preserve"><value>Gouvernement</value></data>
-  <data name="Defense"                  xml:space="preserve"><value>Defense</value></data>
+  <data name="Defense"                  xml:space="preserve"><value>Défense</value></data>
   <data name="Entertainment"            xml:space="preserve"><value>Divertissement</value></data>
   <data name="Airlines"                 xml:space="preserve"><value>Transport aérien</value></data>
 
@@ -275,5 +275,8 @@
   <data name="Evaluation_NewsRunning" xml:space="preserve"><value>Recherche des actualités en cours…</value></data>
   <data name="Evaluation_NewsCancelled" xml:space="preserve"><value>Recherche annulée.</value></data>
   <data name="Evaluation_NewsError" xml:space="preserve"><value>Impossible de récupérer les actualités : {0}</value></data>
+  <data name="Evaluation_Envelope_PEA" xml:space="preserve"><value>PEA</value></data>
+  <data name="Evaluation_Envelope_CTO" xml:space="preserve"><value>CTO</value></data>
+  <data name="Evaluation_Envelope_LifeInsurance" xml:space="preserve"><value>Assurance vie</value></data>
 
 </root>

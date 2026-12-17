@@ -35,6 +35,8 @@ public static class ScoreBand
 
     public static string StatusKey(EvaluationStatus status) => $"Evaluation_Status_{status}";
 
+    public static string EnvelopeKey(Envelope envelope) => $"Evaluation_Envelope_{envelope}";
+
     public static EvaluationStatus StatusOf(EvaluationRankingRow row) =>
         row.InPortfolio ? EvaluationStatus.Portfolio
         : row.InWatchlist ? EvaluationStatus.Watchlist

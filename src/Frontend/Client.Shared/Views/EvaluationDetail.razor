@@ -29,7 +29,7 @@ else
     <MudStack Spacing="1" Class="mb-3">
         <MudText Typo="Typo.h3">@latest.Name</MudText>
         <MudText Typo="Typo.body2" Style="color:#787774;">
-            @string.Join(" · ", new[] { latest.Ticker, latest.Isin, latest.Country, latest.Sector, latest.Envelope.ToString(),
+            @string.Join(" · ", new[] { latest.Ticker, latest.Isin, latest.Country, SectorLabel.Translate(latest.Sector, L.Translate), L.Translate(ScoreBand.EnvelopeKey(latest.Envelope)),
                 L.Translate($"Evaluation_CapSize_{latest.CapSize}") }.Where(s => !string.IsNullOrWhiteSpace(s)))
         </MudText>
     </MudStack>
