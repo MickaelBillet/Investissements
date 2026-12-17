@@ -1,0 +1,12 @@
+@using InvestissementsDashboard.Client.Utils
+
+<div class="markdown-body">@((MarkupString)_html)</div>
+
+@code {
+    [Parameter] public string? Markdown { get; set; }
+
+    private string _html = string.Empty;
+
+    // The HTML is safe to inject: MarkdownRenderer escapes raw HTML and neutralises unsafe links.
+    protected override void OnParametersSet() => _html = MarkdownRenderer.ToSafeHtml(Markdown);
+}

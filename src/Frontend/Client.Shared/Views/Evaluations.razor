@@ -1,0 +1,206 @@
+@page "/evaluations"
+@using InvestissementsDashboard.Client.Utils
+@using InvestissementsDashboard.Shared.Models.Evaluations
+@inject EvaluationsViewModel ViewModel
+@inject ILocalizationService L
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>@L.Translate("Nav_AppTitle")</PageTitle>
+
+@if (ViewModel.IsLoading)
+{
+    <MudStack AlignItems="AlignItems.Center" Style="padding:64px 0;">
+        <MudProgressCircular Indeterminate="true" Color="MudBlazor.Color.Primary" />
+    </MudStack>
+}
+else if (ViewModel.Error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@ViewModel.Error</MudAlert>
+}
+else
+{
+    <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="3" Class="mb-2">
+        <MudText Typo="Typo.h3">@L.Translate("Evaluations_Title")</MudText>
+        <MudTooltip Text="@L.Translate("Evaluations_CompareHint")">
+            <MudButton Variant="Variant.Outlined" Size="MudBlazor.Size.Small" StartIcon="@Icons.Material.Outlined.Radar"
+                       Disabled="@(!ViewModel.CanCompare || ViewModel.IsComparing)" OnClick="@CompareAsync" Class="compare-button">
+                @L.Translate("Evaluations_Compare") (@ViewModel.SelectedRows.Count/@EvaluationsViewModel.MaxSelection)
+            </MudButton>
+        </MudTooltip>
+        <MudSpacer />
+        <MudSelect T="MoatVerdict?" @bind-Value="ViewModel.VerdictFilter" Label="@L.Translate("Col_Verdict")"
+                   Dense="true" Clearable="true" Style="min-width:160px;">
+            @foreach (var verdict in Enum.GetValues<MoatVerdict>())
+            {
+                <MudSelectItem T="MoatVerdict?" Value="@verdict">@L.Translate(ScoreBand.VerdictKey(verdict))</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="EvaluationStatus?" @bind-Value="ViewModel.StatusFilter" Label="@L.Translate("Col_Status")"
+                   Dense="true" Clearable="true" Style="min-width:160px;">
+            @foreach (var status in Enum.GetValues<EvaluationStatus>())
+            {
+                <MudSelectItem T="EvaluationStatus?" Value="@status">@L.Translate(ScoreBand.StatusKey(status))</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Envelope?" @bind-Value="ViewModel.EnvelopeFilter" Label="@L.Translate("Col_Envelope")"
+                   Dense="true" Clearable="true" Style="min-width:120px;">
+            @foreach (var envelope in Enum.GetValues<Envelope>())
+            {
+                <MudSelectItem T="Envelope?" Value="@envelope">@envelope</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="string" @bind-Value="ViewModel.CountryFilter" Label="@L.Translate("Col_Country")"
+                   Dense="true" Clearable="true" Style="min-width:140px;">
+            @foreach (var country in ViewModel.Countries)
+            {
+                <MudSelectItem T="string" Value="@country">@country</MudSelectItem>
+            }
+        </MudSelect>
+    </MudStack>
+
+    <MudTable T="RankedEvaluation" Items="@ViewModel.Rows" Dense="true" Hover="true" Elevation="0"
+              OnRowClick="@OnRowClick" RowStyle="cursor:pointer;"
+              Style="border:1px solid #E9E9E7;border-radius:6px;">
+        <HeaderContent>
+            <MudTh Style="width:40px;" />
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Rank")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Name")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Country")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Sector")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_CapSize")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Envelope")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Score")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Verdict")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_EvaluationDate")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Status")</MudTh>
+            <MudTh />
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>
+                <span @onclick:stopPropagation="true">
+                    <MudCheckBox T="bool" Value="@ViewModel.IsSelected(context.Row.Isin)" Size="MudBlazor.Size.Small"
+                                 Disabled="@(!ViewModel.CanSelect(context.Row.Isin))"
+                                 ValueChanged="@(_ => ViewModel.ToggleSelection(context.Row.Isin))"
+                                 aria-label="@string.Format(L.Translate("Evaluations_Select"), context.Row.Name)" />
+                </span>
+            </MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Rank")">@context.Rank</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Name")" Style="font-weight:500;">@context.Row.Name</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Country")">@context.Row.Country</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Sector")">@context.Row.Sector</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_CapSize")">@L.Translate($"Evaluation_CapSize_{context.Row.CapSize}")</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Envelope")">@context.Row.Envelope</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Score")">
+                <MoatScoreChip Score="@context.Row.Score" ScoreMax="@context.Row.ScoreMax"
+                               PreviousScore="@context.Row.PreviousScore"
+                               PreviousEvaluationDate="@context.Row.PreviousEvaluationDate"
+                               OnClick="@(() => ViewModel.OpenPanelAsync(context.Row.Isin))" />
+            </MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Verdict")">
+                <MudChip T="string" Size="MudBlazor.Size.Small" Variant="Variant.Outlined"
+                         Color="@ScoreBand.ColorFor(context.Row.Verdict)">@L.Translate(ScoreBand.VerdictKey(context.Row.Verdict))</MudChip>
+            </MudTd>
+            <MudTd DataLabel="@L.Translate("Col_EvaluationDate")">@context.Row.EvaluationDate.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Status")">@L.Translate(ScoreBand.StatusKey(context.Status))</MudTd>
+            <MudTd Style="text-align:right;">
+                <span @onclick:stopPropagation="true">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="MudBlazor.Size.Small"
+                                   title="@L.Translate("Evaluations_Archive")"
+                                   aria-label="@L.Translate("Evaluations_Archive")"
+                                   OnClick="@(() => ArchiveAsync(context.Row))" />
+                </span>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText Style="color:#787774;">
+                @(ViewModel.TotalCount == 0 ? L.Translate("Evaluations_Empty") : L.Translate("Evaluations_NoMatch"))
+            </MudText>
+        </NoRecordsContent>
+    </MudTable>
+
+    <MudDrawer Open="@ViewModel.IsPanelOpen" OpenChanged="@OnPanelOpenChanged" Anchor="Anchor.End" Variant="@DrawerVariant.Temporary"
+               Width="560px" Elevation="2" Class="evaluation-panel">
+        @if (ViewModel.PanelRow is { } panelRow)
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="pa-4 pb-0">
+                <MudText Typo="Typo.h5">@panelRow.Name</MudText>
+                <MudSpacer />
+                <MudIconButton Icon="@Icons.Material.Outlined.OpenInNew" Size="MudBlazor.Size.Small"
+                               Href="@($"/evaluations/{Uri.EscapeDataString(panelRow.Isin)}")"
+                               title="@L.Translate("Evaluation_OpenPage")" aria-label="@L.Translate("Evaluation_OpenPage")" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="MudBlazor.Size.Small" OnClick="@ViewModel.ClosePanel"
+                               title="@L.Translate("Common_Close")" aria-label="@L.Translate("Common_Close")" />
+            </MudStack>
+            <div class="pa-4" style="overflow-y:auto;">
+                @if (ViewModel.IsPanelLoading)
+                {
+                    <MudProgressLinear Indeterminate="true" />
+                }
+                else if (ViewModel.PanelError is not null)
+                {
+                    <MudAlert Severity="Severity.Error">@ViewModel.PanelError</MudAlert>
+                }
+                else if (ViewModel.PanelEvaluation is { } evaluation)
+                {
+                    <MoatDetailsView Evaluation="@evaluation" />
+                }
+            </div>
+        }
+    </MudDrawer>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.DataChanged += OnDataChanged;
+        await ViewModel.InitializeAsync();
+    }
+
+    private void OnRowClick(TableRowClickEventArgs<RankedEvaluation> args)
+    {
+        if (args.Item is not null)
+            Navigation.NavigateTo($"/evaluations/{Uri.EscapeDataString(args.Item.Row.Isin)}");
+    }
+
+    private async Task ArchiveAsync(EvaluationRankingRow row)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            L.Translate("Evaluations_Archive"),
+            string.Format(L.Translate("Evaluations_ArchiveConfirm"), row.Name),
+            yesText: L.Translate("Evaluations_ArchiveYes"),
+            cancelText: L.Translate("Common_Cancel"));
+        if (confirmed != true) return;
+
+        if (await ViewModel.ArchiveAsync(row.Isin))
+            Snackbar.Add(string.Format(L.Translate("Evaluations_Archived"), row.Name), Severity.Success);
+        else
+            Snackbar.Add(string.Format(L.Translate("Evaluations_ArchiveError"), row.Name), Severity.Error);
+    }
+
+    private async Task CompareAsync()
+    {
+        var compared = await ViewModel.LoadComparisonAsync();
+        if (compared is null)
+        {
+            Snackbar.Add(ViewModel.ComparisonError ?? string.Empty, Severity.Error);
+            return;
+        }
+
+        await Dialogs.ShowAsync<CompareEvaluationsDialog>(
+            L.Translate("Evaluations_CompareTitle"),
+            new DialogParameters<CompareEvaluationsDialog> { { x => x.Evaluations, compared } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true });
+    }
+
+    private void OnPanelOpenChanged(bool open)
+    {
+        if (!open) ViewModel.ClosePanel();
+    }
+
+    private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ViewModel.DataChanged -= OnDataChanged;
+}

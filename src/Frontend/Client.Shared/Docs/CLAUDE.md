@@ -13,7 +13,7 @@ Elle consomme les endpoints Azure Functions (`/api/*`), n'embarque aucune clé A
 ### Contrat avec les hôtes
 Un hôte doit :
 1. enregistrer une implémentation de `IKeyValueStore` (stockage persistant de la session et du mode confidentialité) — `LocalStorageKeyValueStore` (fournie, WASM) ou `SecureStorageKeyValueStore` (`src/Frontend/Maui/`) ;
-2. appeler `services.AddInvestissementsClient(apiBaseUri)` (`Extensions/ServiceCollectionExtensions.cs`) : enregistre MudBlazor, ApexCharts, la localisation, `ClientOptions`, `ILocalizationService`, `IPrivacyModeService`, `ISessionService` (avec son propre `HttpClient` sans handler de mot de passe), `DashboardPasswordHandler`, les `HttpClient` typés `IPortfolioService`/`ISyncService`, `IPanelDistributionService`, les huit ViewModels (scoped) et force la culture `fr-FR` ;
+2. appeler `services.AddInvestissementsClient(apiBaseUri)` (`Extensions/ServiceCollectionExtensions.cs`) : enregistre MudBlazor, ApexCharts, la localisation, `ClientOptions`, `ILocalizationService`, `IPrivacyModeService`, `ISessionService` (avec son propre `HttpClient` sans handler de mot de passe), `DashboardPasswordHandler`, les `HttpClient` typés `IPortfolioService`/`ISyncService`/`IEvaluationService`, `IPanelDistributionService`, les dix ViewModels (scoped) et force la culture `fr-FR` ;
 3. monter `App` sur `#app` et `HeadOutlet` sur `head::after`, et lier dans sa page d'hébergement le CSS de MudBlazor, `_content/InvestissementsDashboard.Client.Shared/css/app.css` et le bundle CSS isolé.
 
 L'URL de l'Api est toujours fournie par l'hôte (`ClientOptions.ApiBaseUri`) — jamais déduite de `NavigationManager.BaseUri`, qui n'a aucun sens dans un `BlazorWebView`. Assets de la RCL : `_content/InvestissementsDashboard.Client.Shared/` (`css/app.css`, `icon.svg`).
@@ -25,6 +25,7 @@ L'URL de l'Api est toujours fournie par l'hôte (`ClientOptions.ApiBaseUri`) —
 | Runtime | .NET 10 — `Microsoft.NET.Sdk.Razor` (RCL), exécutée en WASM ou dans un `BlazorWebView` |
 | UI Components | MudBlazor 9.9.0 |
 | Graphiques | Blazor-ApexCharts 7.0.0 |
+| Markdown | Markdig 1.6.0 (rapports d'évaluation, §7.14) |
 | Tests | xUnit + bUnit 2.9.0 + Moq — projet `tests/Client.Tests/` (référence `Client.Shared`) |
 | Déploiement | via les hôtes : Azure Static Web Apps (`src/Frontend/Client/`), poste Windows (`src/Frontend/Maui/`) |
 
@@ -35,7 +36,7 @@ L'URL de l'Api est toujours fournie par l'hôte (`ClientOptions.ApiBaseUri`) —
 - **Model** (`src/Frontend/Client.Shared/Model/`) — modèles de données côté client uniquement
 - **Shared** (`src/Frontend/Client.Shared/Shared/`) — composants réutilisables transverses
 - **Services** (`src/Frontend/Client.Shared/Services/`) — appels HTTP vers les Azure Functions, et calculs de présentation qui ont besoin d'une dépendance (`PanelDistributionService`, qui traduit)
-- **Utils** (`src/Frontend/Client.Shared/Utils/`) — calculateurs purs et statiques, sans état ni dépendance (`DistributionCalculator`, `VariationCalculator`, `GeographySectorFilter`), testés directement
+- **Utils** (`src/Frontend/Client.Shared/Utils/`) — calculateurs purs et statiques, sans état ni dépendance (`DistributionCalculator`, `VariationCalculator`, `GeographySectorFilter`, `ScoreBand`, `MarkdownRenderer`), testés directement
 
 Un ViewModel délègue ses calculs à ces classes et ne garde que le chargement, l'état et les commandes (voir §7.2).
 
@@ -52,7 +53,8 @@ src/Frontend/Client.Shared/
 ├── Layout/        → MainLayout.razor (barre d'application + menu « ⋮ »)
 ├── Model/         → DistributionItem.cs, IndexedPoint.cs, PanelState.cs, BondSchedulePeriodDto.cs,
 │                    AnalysisStep.cs, AnalysisStepStatus.cs, AnalysisStepUpdate.cs, AnalysisStepState.cs, AnalysisPhase.cs (progression de l'analyse, voir §7.13),
-│                    LoginResult.cs (voir §7.7)
+│                    LoginResult.cs (voir §7.7),
+│                    EvaluationStatus.cs, RankedEvaluation.cs, ComparedEvaluation.cs (évaluations, voir §7.14)
 ├── Pages/         → Home.razor (/home-legacy, redirige vers /)
 ├── Resources/     → Translations.cs (classe marqueur), Translations.resx (toutes les chaînes UI)
 ├── Services/      → IKeyValueStore.cs,
@@ -61,26 +63,32 @@ src/Frontend/Client.Shared/
 │                    IPrivacyModeService.cs, PrivacyModeService.cs,
 │                    ISessionService.cs, SessionService.cs, DashboardPasswordHandler.cs,
 │                    IPanelDistributionService.cs, PanelDistributionService.cs (répartitions des panneaux du dashboard),
+│                    IEvaluationService.cs, EvaluationService.cs (évaluations d'actions, voir §7.14),
 │                    IAgentRunner.cs, IPortfolioReviewRunner.cs (seams optionnels, voir §7.10 et §7.13)
 ├── Shared/        → DrillDownDonut.razor, AssetTable.razor, DistributionTable.razor,
 │                    KpiHeader.razor, KpiCard.razor, HistoryChart.razor, BondScheduleChart.razor, SynthesisReportView.razor, AnalysisStepList.razor,
 │                    BondScheduleDetailTable.razor, LoginGate.razor,
-│                    Dialogs/AgentPickerDialog.razor, Dialogs/AgentResultDialog.razor
-├── Utils/         → DistributionCalculator.cs, VariationCalculator.cs, GeographySectorFilter.cs, ClientOptions.cs, LocalStorageKeyValueStore.cs
-├── ViewModels/    → IRefreshableViewModel.cs, DashboardViewModel.cs, TrackingViewModel.cs, LoginGateViewModel.cs, AppViewModel.cs, MainViewModel.cs, AssetViewModel.cs, AgentViewModel.cs, AnalysisViewModel.cs
-├── Views/         → Dashboard.razor (/), Tracking.razor (/suivi), Analysis.razor (/analyse, MAUI uniquement)
+│                    MoatScoreChip.razor, MoatDetailsView.razor, MarkdownView.razor (évaluations, voir §7.14),
+│                    Dialogs/AgentPickerDialog.razor, Dialogs/AgentResultDialog.razor, Dialogs/CompareEvaluationsDialog.razor
+├── Utils/         → DistributionCalculator.cs, VariationCalculator.cs, GeographySectorFilter.cs, ScoreBand.cs, MarkdownRenderer.cs, ClientOptions.cs, LocalStorageKeyValueStore.cs
+├── ViewModels/    → IRefreshableViewModel.cs, DashboardViewModel.cs, TrackingViewModel.cs, LoginGateViewModel.cs, AppViewModel.cs, MainViewModel.cs, AssetViewModel.cs, AgentViewModel.cs, AnalysisViewModel.cs,
+│                    EvaluationsViewModel.cs, EvaluationDetailViewModel.cs
+├── Views/         → Dashboard.razor (/), Tracking.razor (/suivi), Evaluations.razor (/evaluations), EvaluationDetail.razor (/evaluations/{isin}),
+│                    Analysis.razor (/analyse, MAUI uniquement)
 ├── wwwroot/       → css/app.css, icon.svg (servis sous _content/InvestissementsDashboard.Client.Shared/)
 └── Docs/          → CLAUDE.md, SPECS.md, client-shared-class-diagram.drawio/.png (ce dossier)
 
 tests/Client.Tests/      (xUnit + bUnit, référence Client.Shared)
 ├── Components/    → SynthesisReportView, AnalysisStepList, KpiHeader, AssetTable, DistributionTable, DrillDownDonut, HistoryChart,
-│                    BondScheduleChart, BondScheduleDetailTable, LoginGate, AgentPickerDialog, AgentResultDialog, Analysis, RefreshAfterSync
+│                    BondScheduleChart, BondScheduleDetailTable, LoginGate, AgentPickerDialog, AgentResultDialog, Analysis, RefreshAfterSync,
+│                    MoatScoreChip, MoatDetailsView (et MarkdownView), CompareEvaluationsDialog, EvaluationsPage (classement et page d'une action)
 ├── Extensions/    → DecimalExtensionsTests, ServiceCollectionExtensionsTests
-├── Helpers/       → TestData (factories AssetDto, SnapshotDto, PerformancePointDto + mocks)
+├── Helpers/       → TestData (factories AssetDto, SnapshotDto, PerformancePointDto, EvaluationRow, Evaluation, MoatDetails + mocks)
 ├── Models/        → PanelStateTests
-├── Services/      → SessionServiceTests, PrivacyModeServiceTests, LocalStorageKeyValueStoreTests, PanelDistributionServiceTests
-├── Utils/         → DistributionCalculatorTests, VariationCalculatorTests, GeographySectorFilterTests
-└── ViewModels/    → DashboardViewModelTests, TrackingViewModelTests, LoginGateViewModelTests, AppViewModelTests, MainViewModelTests, AssetViewModelTests, AgentViewModelTests, AnalysisViewModelTests
+├── Services/      → SessionServiceTests, PrivacyModeServiceTests, LocalStorageKeyValueStoreTests, PanelDistributionServiceTests, EvaluationServiceTests
+├── Utils/         → DistributionCalculatorTests, VariationCalculatorTests, GeographySectorFilterTests, ScoreBandTests, MarkdownRendererTests
+└── ViewModels/    → DashboardViewModelTests, TrackingViewModelTests, LoginGateViewModelTests, AppViewModelTests, MainViewModelTests, AssetViewModelTests, AgentViewModelTests, AnalysisViewModelTests,
+                     EvaluationsViewModelTests, EvaluationDetailViewModelTests
 ```
 
 ## 5. UI — Règles MudBlazor
@@ -244,7 +252,7 @@ Layout responsive (`MudGrid`/`MudItem xs="12" md="X"`) : graphique en `md="12"` 
 
 ### 7.8 Synchronisation manuelle — MainViewModel / ISyncService
 
-Le menu « ⋮ » de `MainLayout` contient l'entrée « Synchroniser » : `MainViewModel.SyncAsync()` → `ISyncService` → `POST /api/sync` (voir `src/Backend/Api/Docs/SPECS.md` §2.12). `IsSyncing` désactive l'entrée et affiche un `MudProgressCircular` pendant l'appel. Le `MainViewModel` choisit le message localisé (`SyncMessage`, `IsSyncSuccess`) : succès (`Sync_Success_WithAdded` si `AddedCount > 0`, sinon `Sync_Success_NoAdded`) ou erreur (`Sync_Error` + message de l'Api ou de l'exception, journalisée). `MainLayout` se contente de l'afficher dans un `ISnackbar`. Après un succès, `MainViewModel` recharge les pages via les `IRefreshableViewModel` injectés (`DashboardViewModel`, `TrackingViewModel`, mêmes instances que les pages) et n'annonce le résultat qu'à la fin : `IsSyncing` couvre aussi le rechargement. Si le rechargement échoue, le message est `Sync_RefreshError` et l'écran garde ses données.
+Le menu « ⋮ » de `MainLayout` contient l'entrée « Synchroniser » : `MainViewModel.SyncAsync()` → `ISyncService` → `POST /api/sync` (voir `src/Backend/Api/Docs/SPECS.md` §2.12). `IsSyncing` désactive l'entrée et affiche un `MudProgressCircular` pendant l'appel. Le `MainViewModel` choisit le message localisé (`SyncMessage`, `IsSyncSuccess`) : succès (`Sync_Success_WithAdded` si `AddedCount > 0`, sinon `Sync_Success_NoAdded`) ou erreur (`Sync_Error` + message de l'Api ou de l'exception, journalisée). `MainLayout` se contente de l'afficher dans un `ISnackbar`. Après un succès, `MainViewModel` recharge les pages via les `IRefreshableViewModel` injectés (`DashboardViewModel`, `TrackingViewModel`, `EvaluationsViewModel`, mêmes instances que les pages) et n'annonce le résultat qu'à la fin : `IsSyncing` couvre aussi le rechargement. Si le rechargement échoue, le message est `Sync_RefreshError` et l'écran garde ses données.
 
 `ReloadAsync` ne touche pas à `IsLoading` : l'écran actuel reste affiché, et ne fait rien si la page n'a jamais été chargée, car son premier chargement lira des données fraîches. Les données ne sont remplacées qu'une fois toutes les lectures réussies. Les pages s'abonnent à `DataChanged` pour se réafficher, et `DataVersion` entre dans le `@key` des graphiques, qu'ApexCharts ne redessine pas sur un simple changement de données (§7.3). Le drill-down du dashboard est conservé ; la période sélectionnée dans l'échéancier est effacée.
 
@@ -279,6 +287,18 @@ Troisième seam optionnel, **non enregistré** par `AddInvestissementsClient` (m
 - `AnalysisViewModel` (scoped, runner optionnel, `TimeProvider` — enregistré par `AddInvestissementsClient` en `TryAddSingleton(TimeProvider.System)`) : `IsAvailable`, `IsRunning`, `IsCancelled`, `Report`, `ReportDate`, `Error`, `Steps` (`AnalysisStepState` : statut et phase de chaque étape dans l'ordre d'affichage, liste remplacée à chaque mise à jour et non modifiée, car le runner peut écrire depuis un autre thread), `ShowSteps` (pendant l'exécution, et après un échec si une étape a démarré), `StepsChanged`, `LaunchAsync()` (date du jour, réinitialise l'état, journalise et capture l'erreur ; une annulation n'est pas une erreur : elle pose `IsCancelled` ; en fin d'exécution, une étape encore « en cours » repasse « en attente », car elle ne finira jamais) et `Cancel()`. Il passe au runner un `IProgress` synchrone plutôt qu'un `Progress<T>`, qui différerait chaque mise à jour : l'une d'elles pourrait arriver après la fin de l'exécution. Étant scoped, il conserve le rapport tant que l'application reste ouverte : revenir sur la page ne relance pas d'analyse payante. Le rapport n'est pas enregistré sur le disque.
 - `Views/Analysis.razor` (`/analyse`) : l'analyse démarre **au clic sur le bouton** `Analysis_Launch`, jamais à l'ouverture de la page, car chaque exécution consomme des tokens ; bouton désactivé, bouton `Analysis_Cancel` à côté et carte des étapes (`Shared/AnalysisStepList.razor` : titre `Analysis_Steps_*`, phases `Analysis_Phase_*` qui reflètent la structure du workflow, soit la collecte en parallèle puis la rédaction, libellés `Analysis_Step_*`, statut porté par la seule icône, sans texte visible, avec `Analysis_StepStatus_*` en titre ou `aria-label` pour les lecteurs d'écran ; largeur limitée à 480 px) pendant l'exécution, rafraîchie par `StepsChanged` via `InvokeAsync(StateHasChanged)`, puis date et rapport (`Shared/SynthesisReportView.razor`), « Analyse annulée. » ou erreur `MudAlert` ; les deux boutons restent côte à côte, car un double-clic sur **Lancer** ne doit pas annuler l'exécution qu'il vient de démarrer ; le bouton **Annuler** et la sortie de la page (`Dispose`) annulent tous deux l'exécution. Rien n'est affiché ni lancé sans runner (site WASM).
 - `Shared/SynthesisReportView.razor` : verdict par scénario (`Analysis_Verdict_*`), avertissements, recommandations dans l'ordre reçu, forces et faiblesses ; une section vide est masquée. Direction, niveau et confiance sont traduits (`Analysis_Direction_*`, `Analysis_Level_*`, `Analysis_Confidence_*`). La cible n'est traduite que pour une classe d'actifs : un thème ou une ligne est un texte libre du modèle. Le bouton de masquage des montants ne s'applique pas à ce texte.
+
+### 7.14 Évaluations d'actions — classement, détail, comparaison
+
+Consultation des évaluations moat enregistrées par l'outil MCP `save_stock_evaluation` (CLAUDE.md racine §6.3quater) ; le Client ne crée jamais d'évaluation. Spécification fonctionnelle : `SPECS.md` §11.
+
+- **`IEvaluationService`** (`HttpClient` typé avec `DashboardPasswordHandler`) : `GetRankingAsync` (`GET /api/evaluations`, sans détail), `GetHistoryAsync(isin)` (`GET /api/evaluations/{isin}`, détail et rapport compris ; 404 → liste vide), `ArchiveAsync(isin)` (`DELETE`, 404 → `false`). `EvaluationService` est `internal` : `InternalsVisibleTo` ouvre ses membres à `Client.Tests`.
+- **`ScoreBand`** (`Utils/`, statique) : seule règle de couleur des scores (vert ≥ `MoatCriteria.GoThreshold`, orange ≥ `MediumThreshold` = 50, rouge en dessous ; un critère sur 10 est ramené sur 90), des verdicts (`ConditionalGo` en `Info`, distinct de `Go`), clés de traduction des verdicts et statuts, et `StatusOf(row)` (portefeuille prioritaire sur watchlist).
+- **`EvaluationsViewModel`** (scoped, `IRefreshableViewModel`, même modèle que `TrackingViewModel` : `IsLoading`, `Error`, `DataVersion`, `DataChanged`) : rang calculé une fois sur le classement complet (`RankedEvaluation`), si bien qu'un filtre ne renumérote pas ; filtres `VerdictFilter`/`StatusFilter`/`EnvelopeFilter`/`CountryFilter` (un pays disparu après rechargement est effacé) ; sélection ordonnée plafonnée à `MaxSelection` = 3 (`ToggleSelection`, `CanSelect`, `CanCompare`). Le panneau latéral (`OpenPanelAsync`, `ClosePanel`) charge la dernière évaluation non archivée et ignore la réponse tardive d'une action quittée entre-temps. `LoadComparisonAsync` lit l'historique de chaque action cochée, en parallèle, et renvoie des `ComparedEvaluation` (9 `CriterionPoint` dans l'ordre de `MoatCriteria.Keys`, un critère absent valant 0), ou `null` avec `ComparisonError`. `ArchiveAsync` retire la ligne, sa sélection et le panneau ; un 404 retire aussi la ligne, car l'action n'est déjà plus classée.
+- **`EvaluationDetailViewModel`** (scoped, `IAgentRunner` optionnel comme `AgentViewModel`, §7.10) : `LoadAsync(isin)` remet tout à zéro avant de charger (pas d'affichage fugace de l'action précédente), trie l'historique du plus récent au plus ancien ; `Latest`, `IsArchived`, `NotFound`. News : `IsNewsAvailable` (runner présent, MAUI seulement), `LaunchNewsAsync` (`AgentChoice.News`, nom + ISIN, rien n'est stocké), `CancelNews`, résultat ignoré si l'action a changé entre-temps. La page relance `LoadAsync` à chaque visite (`OnParametersSetAsync` sur changement d'ISIN) et annule les News à sa libération.
+- **Vues** : `Evaluations.razor` utilise `MudTable` (style du dashboard) avec une colonne de cases plutôt que `MultiSelection`, dont la case « tout cocher » ignorerait le plafond ; la case, la pastille et la corbeille arrêtent la propagation du clic pour ne pas ouvrir la page de l'action. Panneau : `MudDrawer` temporaire à droite. `MoatScoreChip` n'arrête le clic que si `OnClick` est fourni. `MoatDetailsView` est partagé par le panneau et la page. `CompareEvaluationsDialog` est purement affichant (radar ApexCharts `SeriesType.Radar`, une `ApexPointSeries` par action avec `@key`, axe fixe 0–10, palette `#2383E2 #E06D6D #4DAB9A`).
+- **Markdown** : `MarkdownView` affiche en `MarkupString` le HTML de `MarkdownRenderer.ToSafeHtml` (Markdig, `UseAdvancedExtensions().DisableHtml()`). Le rapport vient d'un client MCP, donc non fiable : le HTML brut est échappé, et les cibles de lien et d'image (y compris les autoliens `<javascript:…>`) hors `http`/`https`/`mailto`/relatif sont remplacées par `#`, car `DisableHtml` ne touche pas aux URL. Le schéma est lu à la main, `Uri` interprétant `/chemin` comme un fichier absolu sur certaines plateformes. Styles `.markdown-body` dans `wwwroot/css/app.css`. Les réponses de l'agent News passent par le même rendu.
+- Libellés : `Evaluation_*`, `Evaluations_*`, `Moat_Criterion_{clé}`, colonnes `Col_*`. Données de test fictives (`TestData.EvaluationRow`, `Evaluation`, `MoatDetails`) : le dépôt est public.
 
 ## 8. Localisation
 

@@ -1,0 +1,112 @@
+@using InvestissementsDashboard.Client.Utils
+@using InvestissementsDashboard.Shared.Models.Evaluations
+@inject ILocalizationService L
+
+<MudStack Spacing="2">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
+        <MoatScoreChip Score="@Evaluation.Score" ScoreMax="@Evaluation.ScoreMax" />
+        <MudChip T="string" Size="MudBlazor.Size.Small" Variant="Variant.Outlined"
+                 Color="@ScoreBand.ColorFor(Evaluation.Verdict)">@L.Translate(ScoreBand.VerdictKey(Evaluation.Verdict))</MudChip>
+        <MudText Typo="Typo.body2" Style="color:#787774;">
+            @string.Format(L.Translate("Evaluation_EvaluatedOn"), Evaluation.EvaluationDate.ToString("dd/MM/yyyy"))
+        </MudText>
+    </MudStack>
+    <MudText Typo="Typo.body1">@Evaluation.Summary</MudText>
+
+    <MudTabs Elevation="0" Rounded="true">
+        <MudTabPanel Text="@L.Translate("Evaluation_Tab_Analysis")" Class="pt-3">
+            @if (Evaluation.Details is { } details)
+            {
+                <MudText Typo="Typo.h6" Class="mb-1">@L.Translate("Evaluation_Criteria")</MudText>
+                <MudStack Spacing="2" Class="moat-criteria">
+                    @foreach (var key in MoatCriteria.Keys)
+                    {
+                        @if (details.Criteria.TryGetValue(key, out var criterion))
+                        {
+                            <div class="moat-criterion" data-criterion="@key">
+                                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                                    <MudText Typo="Typo.body2" Style="font-weight:500;">
+                                        @L.Translate($"Moat_Criterion_{key}")
+                                        @if (criterion.PartialData)
+                                        {
+                                            <MudTooltip Text="@L.Translate("Evaluation_PartialData")">
+                                                <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" Size="MudBlazor.Size.Small"
+                                                         Color="MudBlazor.Color.Warning" Class="ml-1" data-partial="true"
+                                                         aria-label="@L.Translate("Evaluation_PartialData")" />
+                                            </MudTooltip>
+                                        }
+                                    </MudText>
+                                    <MudText Typo="Typo.body2">@criterion.Score/@MoatCriteria.CriterionMax</MudText>
+                                </MudStack>
+                                <MudProgressLinear Value="@criterion.Score" Max="@MoatCriteria.CriterionMax" Rounded="true"
+                                                   Color="@ScoreBand.ColorForCriterion(criterion.Score)" />
+                                @if (!string.IsNullOrWhiteSpace(criterion.Comment))
+                                {
+                                    <MudText Typo="Typo.caption" Style="color:#787774;">@criterion.Comment</MudText>
+                                }
+                            </div>
+                        }
+                    }
+                </MudStack>
+
+                @if (details.Valuation is { } valuation)
+                {
+                    <MudText Typo="Typo.h6" Class="mt-4 mb-1">@L.Translate("Evaluation_Valuation")</MudText>
+                    <MudSimpleTable Dense="true" Elevation="0" Style="border:1px solid #E9E9E7;">
+                        <tbody>
+                            @ValuationRow("Evaluation_Price", WithCurrency(valuation.Price))
+                            @ValuationRow("Evaluation_Per", valuation.Per?.ToString("0.#"))
+                            @ValuationRow("Evaluation_EvEbitda", valuation.EvEbitda?.ToString("0.#"))
+                            @ValuationRow("Evaluation_EntryPrice", WithCurrency(valuation.EntryPrice ?? Evaluation.EntryPrice))
+                        </tbody>
+                    </MudSimpleTable>
+                }
+
+                @TextList("Evaluation_Catalysts", details.Catalysts)
+                @TextList("Evaluation_CounterThesis", details.CounterThesis)
+
+                @if (!string.IsNullOrWhiteSpace(details.Decorrelation))
+                {
+                    <MudText Typo="Typo.h6" Class="mt-4 mb-1">@L.Translate("Evaluation_Decorrelation")</MudText>
+                    <MudText Typo="Typo.body2">@details.Decorrelation</MudText>
+                }
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Style="color:#787774;">@L.Translate("Evaluation_NoDetails")</MudText>
+            }
+        </MudTabPanel>
+        <MudTabPanel Text="@L.Translate("Evaluation_Tab_Report")" Disabled="@string.IsNullOrWhiteSpace(Evaluation.ReportMarkdown)" Class="pt-3">
+            <MarkdownView Markdown="@Evaluation.ReportMarkdown" />
+        </MudTabPanel>
+    </MudTabs>
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public StockEvaluation Evaluation { get; set; } = default!;
+
+    private string? WithCurrency(decimal? value) =>
+        value is { } v ? $"{v:0.##} {Evaluation.Currency}".TrimEnd() : null;
+
+    // A value the analysis did not provide is skipped rather than shown as a dash.
+    private RenderFragment ValuationRow(string labelKey, string? value) => __builder =>
+    {
+        if (value is null) return;
+        <tr>
+            <td style="color:#787774;">@L.Translate(labelKey)</td>
+            <td style="text-align:right;">@value</td>
+        </tr>
+    };
+
+    private RenderFragment TextList(string titleKey, IReadOnlyList<string>? items) => __builder =>
+    {
+        if (items is not { Count: > 0 }) return;
+        <MudText Typo="Typo.h6" Class="mt-4 mb-1">@L.Translate(titleKey)</MudText>
+        <MudList T="string" Dense="true" ReadOnly="true">
+            @foreach (var item in items)
+            {
+                <MudListItem T="string" Icon="@Icons.Material.Outlined.ChevronRight">@item</MudListItem>
+            }
+        </MudList>
+    };
+}

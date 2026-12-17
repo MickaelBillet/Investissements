@@ -1,6 +1,8 @@
 using InvestissementsDashboard.Client.Resources;
 using InvestissementsDashboard.Client.Services;
+using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Models;
+using InvestissementsDashboard.Shared.Models.Evaluations;
 using Microsoft.Extensions.DependencyInjection;
 using InvestissementsDashboard.Client.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -82,4 +84,27 @@ internal static class TestData
         decimal?  lifeStrategy  = 100m,
         decimal?  msciWorld     = 100m) =>
         new(date ?? new DateOnly(2025, 1, 1), roic, lifeStrategy, msciWorld);
+
+    // Fictitious names and ISINs only: the repository is public.
+    public static EvaluationRankingRow EvaluationRow(
+        string isin = "XX0000000001", string name = "Alpha Industries", int score = 70,
+        MoatVerdict verdict = MoatVerdict.Go, DateOnly? date = null, string country = "France",
+        Envelope envelope = Envelope.PEA, bool inPortfolio = false, bool inWatchlist = false,
+        int? previousScore = null, DateOnly? previousDate = null) =>
+        new(isin, "ALPH", name, country, "Industrie", CapSize.Mid, envelope, EvaluationType.Moat,
+            date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, null, null, "Synthèse.",
+            previousScore, previousDate, inPortfolio, inWatchlist);
+
+    public static MoatDetails MoatDetails(int criterionScore = 7, bool partialData = false) =>
+        new(MoatCriteria.Keys.ToDictionary(k => k, k => new MoatCriterion(criterionScore, $"Commentaire {k}", partialData)),
+            "Faible corrélation.", new MoatValuation(42.5m, 15m, 9m, 38m),
+            ["Catalyseur 1"], ["Risque 1"]);
+
+    public static StockEvaluation Evaluation(
+        string isin = "XX0000000001", string name = "Alpha Industries", int score = 70,
+        MoatVerdict verdict = MoatVerdict.Go, DateOnly? date = null, bool isArchived = false,
+        MoatDetails? details = null, string? report = "# Rapport") =>
+        new(Guid.NewGuid().ToString(), isin, "ALPH", name, "France", "Industrie", CapSize.Mid, Envelope.PEA,
+            EvaluationType.Moat, date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, 38m, "EUR",
+            "Synthèse.", isArchived, details ?? MoatDetails(), report);
 }

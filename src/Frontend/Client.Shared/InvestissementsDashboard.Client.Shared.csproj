@@ -10,7 +10,13 @@
 
   <ItemGroup>
     <PackageReference Include="Blazor-ApexCharts" Version="7.0.0" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="MudBlazor" Version="9.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The HTTP services are internal: their tests check routes and status handling directly. -->
+    <InternalsVisibleTo Include="InvestissementsDashboard.Client.Tests" />
   </ItemGroup>
 
   <ItemGroup>

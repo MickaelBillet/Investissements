@@ -1,0 +1,43 @@
+@using InvestissementsDashboard.Client.Utils
+@inject ILocalizationService L
+
+@* When OnClick is set, the wrapper stops the click: inside a ranking row, the chip opens the details panel instead of the stock's page. *@
+<span @onclick:stopPropagation="@OnClick.HasDelegate" class="moat-score-chip">
+    <MudTooltip Text="@TooltipText" Disabled="@(TooltipText is null)">
+        <MudChip T="string" Size="MudBlazor.Size.Small" Color="@ScoreBand.ColorFor(Score)"
+                 OnClick="@ClickHandler"
+                 aria-label="@AriaLabel">
+            @Score/@ScoreMax
+            @if (Delta > 0)
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.ArrowUpward" Size="MudBlazor.Size.Small" Class="ml-1" data-trend="up" />
+            }
+            else if (Delta < 0)
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.ArrowDownward" Size="MudBlazor.Size.Small" Class="ml-1" data-trend="down" />
+            }
+        </MudChip>
+    </MudTooltip>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public int Score { get; set; }
+    [Parameter] public int ScoreMax { get; set; } = MoatCriteria.ScoreMax;
+    [Parameter] public int? PreviousScore { get; set; }
+    [Parameter] public DateOnly? PreviousEvaluationDate { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    // Without a handler the chip is not clickable, and a click reaches the row.
+    private EventCallback<MouseEventArgs> ClickHandler => OnClick.HasDelegate
+        ? EventCallback.Factory.Create<MouseEventArgs>(this, () => OnClick.InvokeAsync())
+        : default;
+
+    private int Delta => PreviousScore is { } previous ? Score - previous : 0;
+
+    private string? TooltipText => PreviousScore is { } previous
+        ? string.Format(L.Translate("Evaluation_ScoreChange"), previous, Score,
+            PreviousEvaluationDate?.ToString("dd/MM/yyyy") ?? "—")
+        : null;
+
+    private string AriaLabel => string.Format(L.Translate("Evaluation_ScoreAria"), Score, ScoreMax);
+}

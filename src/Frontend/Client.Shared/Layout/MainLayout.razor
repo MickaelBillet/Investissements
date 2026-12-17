@@ -24,6 +24,10 @@
                    StartIcon="@Icons.Material.Outlined.Timeline">
             @L.Translate("Nav_Tracking")
         </MudButton>
+        <MudButton Href="/evaluations" Color="MudBlazor.Color.Default" Variant="Variant.Text"
+                   StartIcon="@Icons.Material.Outlined.Leaderboard">
+            @L.Translate("Nav_Evaluations")
+        </MudButton>
         @if (ViewModel.IsAnalysisAvailable)
         {
             <MudButton Href="/analyse" Color="MudBlazor.Color.Default" Variant="Variant.Text"
