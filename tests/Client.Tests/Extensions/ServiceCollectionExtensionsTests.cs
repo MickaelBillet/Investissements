@@ -28,6 +28,7 @@ public class ServiceCollectionExtensionsTests
         Assert.NotNull(provider.GetRequiredService<ILocalizationService>());
         Assert.NotNull(provider.GetRequiredService<IPortfolioService>());
         Assert.NotNull(provider.GetRequiredService<ISyncService>());
+        Assert.NotNull(provider.GetRequiredService<IEvaluationService>());
     }
 
     [Fact]
@@ -44,6 +45,8 @@ public class ServiceCollectionExtensionsTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<MainViewModel>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<AssetViewModel>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<AgentViewModel>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<EvaluationsViewModel>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<EvaluationDetailViewModel>());
     }
 
     [Fact]
@@ -56,6 +59,7 @@ public class ServiceCollectionExtensionsTests
 
         Assert.Contains(scope.ServiceProvider.GetRequiredService<DashboardViewModel>(), refreshable);
         Assert.Contains(scope.ServiceProvider.GetRequiredService<TrackingViewModel>(), refreshable);
+        Assert.Contains(scope.ServiceProvider.GetRequiredService<EvaluationsViewModel>(), refreshable);
     }
 
     [Fact]

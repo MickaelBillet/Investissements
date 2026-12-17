@@ -37,6 +37,8 @@ public static class ServiceCollectionExtensions
             .AddHttpMessageHandler<DashboardPasswordHandler>();
         services.AddHttpClient<ISyncService, SyncService>(client => client.BaseAddress = apiBaseUri)
             .AddHttpMessageHandler<DashboardPasswordHandler>();
+        services.AddHttpClient<IEvaluationService, EvaluationService>(client => client.BaseAddress = apiBaseUri)
+            .AddHttpMessageHandler<DashboardPasswordHandler>();
 
         services.AddScoped<IPanelDistributionService, PanelDistributionService>();
 
@@ -48,9 +50,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<AssetViewModel>();
         services.AddScoped<AgentViewModel>();
         services.AddScoped<AnalysisViewModel>();
+        services.AddScoped<EvaluationsViewModel>();
+        services.AddScoped<EvaluationDetailViewModel>();
         // The same instances as the pages: MainViewModel reloads what they display.
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<DashboardViewModel>());
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<TrackingViewModel>());
+        services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<EvaluationsViewModel>());
 
         return services;
     }

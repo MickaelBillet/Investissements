@@ -1,0 +1,139 @@
+@page "/evaluations/{Isin}"
+@using InvestissementsDashboard.Client.Utils
+@inject EvaluationDetailViewModel ViewModel
+@inject ILocalizationService L
+@implements IDisposable
+
+<PageTitle>@L.Translate("Nav_AppTitle")</PageTitle>
+
+<MudButton Href="/evaluations" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.ArrowBack" Class="mb-2">
+    @L.Translate("Evaluation_BackToRanking")
+</MudButton>
+
+@if (ViewModel.IsLoading)
+{
+    <MudStack AlignItems="AlignItems.Center" Style="padding:64px 0;">
+        <MudProgressCircular Indeterminate="true" Color="MudBlazor.Color.Primary" />
+    </MudStack>
+}
+else if (ViewModel.Error is not null)
+{
+    <MudAlert Severity="Severity.Error">@ViewModel.Error</MudAlert>
+}
+else if (ViewModel.Latest is not { } latest)
+{
+    <MudAlert Severity="Severity.Info">@L.Translate("Evaluation_NotFound")</MudAlert>
+}
+else
+{
+    <MudStack Spacing="1" Class="mb-3">
+        <MudText Typo="Typo.h3">@latest.Name</MudText>
+        <MudText Typo="Typo.body2" Style="color:#787774;">
+            @string.Join(" · ", new[] { latest.Ticker, latest.Isin, latest.Country, latest.Sector, latest.Envelope.ToString(),
+                L.Translate($"Evaluation_CapSize_{latest.CapSize}") }.Where(s => !string.IsNullOrWhiteSpace(s)))
+        </MudText>
+    </MudStack>
+
+    @if (ViewModel.IsArchived)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">@L.Translate("Evaluation_Archived")</MudAlert>
+    }
+
+    <MudGrid Spacing="4">
+        <MudItem xs="12" md="8">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid #E9E9E7;">
+                <MoatDetailsView Evaluation="@latest" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid #E9E9E7;">
+                <MudText Typo="Typo.h6" Class="mb-2">@L.Translate("Evaluation_History")</MudText>
+                <MudSimpleTable Dense="true" Elevation="0" Class="evaluation-history">
+                    <thead>
+                        <tr>
+                            <th>@L.Translate("Col_EvaluationDate")</th>
+                            <th>@L.Translate("Col_Score")</th>
+                            <th>@L.Translate("Col_Verdict")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var evaluation in ViewModel.History)
+                        {
+                            <tr style="@(evaluation.IsArchived ? "color:#A0A0A0;" : null)">
+                                <td>
+                                    @evaluation.EvaluationDate.ToString("dd/MM/yyyy")
+                                    @if (evaluation.IsArchived)
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="MudBlazor.Size.Small" Class="ml-1"
+                                                 title="@L.Translate("Evaluation_ArchivedRow")" aria-label="@L.Translate("Evaluation_ArchivedRow")" />
+                                    }
+                                </td>
+                                <td>@evaluation.Score/@evaluation.ScoreMax</td>
+                                <td>@L.Translate(ScoreBand.VerdictKey(evaluation.Verdict))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+            @if (ViewModel.IsNewsAvailable)
+            {
+                <MudPaper Elevation="0" Class="pa-4 mt-4 evaluation-news" Style="border:1px solid #E9E9E7;">
+                    <MudText Typo="Typo.h6" Class="mb-2">@L.Translate("Evaluation_News")</MudText>
+                    <MudStack Row="true" Spacing="2" Class="mb-2">
+                        <MudButton Variant="Variant.Outlined" Size="MudBlazor.Size.Small" StartIcon="@Icons.Material.Outlined.Newspaper"
+                                   Disabled="@ViewModel.IsNewsRunning" OnClick="@LaunchNewsAsync" Class="news-launch">
+                            @L.Translate("Evaluation_NewsLaunch")
+                        </MudButton>
+                        @if (ViewModel.IsNewsRunning)
+                        {
+                            <MudButton Variant="Variant.Text" Size="MudBlazor.Size.Small" OnClick="@ViewModel.CancelNews" Class="news-cancel">
+                                @L.Translate("Common_Cancel")
+                            </MudButton>
+                        }
+                    </MudStack>
+                    @if (ViewModel.IsNewsRunning)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-1">@L.Translate("Evaluation_NewsRunning")</MudText>
+                        <MudProgressLinear Indeterminate="true" />
+                    }
+                    else if (ViewModel.NewsError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error">@ViewModel.NewsError</MudAlert>
+                    }
+                    else if (ViewModel.IsNewsCancelled)
+                    {
+                        <MudText Typo="Typo.body2" Style="color:#787774;">@L.Translate("Evaluation_NewsCancelled")</MudText>
+                    }
+                    else if (ViewModel.NewsResponse is not null)
+                    {
+                        <MarkdownView Markdown="@ViewModel.NewsResponse" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Style="color:#787774;">@L.Translate("Evaluation_NewsHint")</MudText>
+                    }
+                </MudPaper>
+            }
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public string Isin { get; set; } = string.Empty;
+
+    private string? _loadedIsin;
+
+    // Each visit reloads, since the stock may have been evaluated or archived meanwhile. OnParametersSet rather than
+    // OnInitialized: going from one stock's page to another reuses the component.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Isin == _loadedIsin) return;
+        _loadedIsin = Isin;
+        await ViewModel.LoadAsync(Isin);
+    }
+
+    private Task LaunchNewsAsync() => ViewModel.LaunchNewsAsync();
+
+    // Leaving the page stops a running agent: its answer would no longer be displayed.
+    public void Dispose() => ViewModel.CancelNews();
+}

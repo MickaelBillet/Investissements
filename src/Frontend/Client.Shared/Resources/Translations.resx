@@ -201,4 +201,79 @@
   <data name="Analysis_Confidence_Medium" xml:space="preserve"><value>Confiance moyenne</value></data>
   <data name="Analysis_Confidence_High" xml:space="preserve"><value>Confiance élevée</value></data>
 
+  <!-- Évaluations d'actions -->
+  <data name="Nav_Evaluations" xml:space="preserve"><value>Évaluations</value></data>
+  <data name="Evaluations_Title" xml:space="preserve"><value>Classement des évaluations</value></data>
+  <data name="Error_LoadingEvaluations" xml:space="preserve"><value>Impossible de charger les évaluations : {0}</value></data>
+  <data name="Evaluations_Empty" xml:space="preserve"><value>Aucune évaluation enregistrée.</value></data>
+  <data name="Evaluations_NoMatch" xml:space="preserve"><value>Aucune évaluation ne correspond aux filtres.</value></data>
+  <data name="Evaluations_Select" xml:space="preserve"><value>Sélectionner {0} pour la comparaison</value></data>
+  <data name="Evaluations_Archive" xml:space="preserve"><value>Supprimer du classement</value></data>
+  <data name="Evaluations_ArchiveConfirm" xml:space="preserve"><value>Supprimer {0} du classement ? L'historique reste conservé dans le Sheet.</value></data>
+  <data name="Evaluations_ArchiveYes" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="Evaluations_Archived" xml:space="preserve"><value>{0} a été retiré du classement.</value></data>
+  <data name="Evaluations_ArchiveError" xml:space="preserve"><value>Impossible de retirer {0} du classement.</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="Col_Rank" xml:space="preserve"><value>Rang</value></data>
+  <data name="Col_Country" xml:space="preserve"><value>Pays</value></data>
+  <data name="Col_Sector" xml:space="preserve"><value>Secteur</value></data>
+  <data name="Col_CapSize" xml:space="preserve"><value>Capitalisation</value></data>
+  <data name="Col_Envelope" xml:space="preserve"><value>Enveloppe</value></data>
+  <data name="Col_Score" xml:space="preserve"><value>Score</value></data>
+  <data name="Col_Verdict" xml:space="preserve"><value>Verdict</value></data>
+  <data name="Col_EvaluationDate" xml:space="preserve"><value>Date</value></data>
+  <data name="Col_Status" xml:space="preserve"><value>Statut</value></data>
+  <data name="Evaluation_Verdict_Go" xml:space="preserve"><value>GO</value></data>
+  <data name="Evaluation_Verdict_ConditionalGo" xml:space="preserve"><value>GO conditionnel</value></data>
+  <data name="Evaluation_Verdict_Neutral" xml:space="preserve"><value>Neutre</value></data>
+  <data name="Evaluation_Verdict_NoGo" xml:space="preserve"><value>NO-GO</value></data>
+  <data name="Evaluation_Status_Portfolio" xml:space="preserve"><value>Portefeuille</value></data>
+  <data name="Evaluation_Status_Watchlist" xml:space="preserve"><value>Watchlist</value></data>
+  <data name="Evaluation_Status_None" xml:space="preserve"><value>—</value></data>
+  <data name="Evaluation_CapSize_Small" xml:space="preserve"><value>Small</value></data>
+  <data name="Evaluation_CapSize_Mid" xml:space="preserve"><value>Mid</value></data>
+  <data name="Evaluation_CapSize_Large" xml:space="preserve"><value>Large</value></data>
+  <data name="Evaluation_ScoreChange" xml:space="preserve"><value>{0} → {1} (évaluation du {2})</value></data>
+  <data name="Evaluation_ScoreAria" xml:space="preserve"><value>Score {0} sur {1}</value></data>
+  <data name="Common_Close" xml:space="preserve"><value>Fermer</value></data>
+  <data name="Evaluation_OpenPage" xml:space="preserve"><value>Ouvrir la page de l'action</value></data>
+  <data name="Evaluation_BackToRanking" xml:space="preserve"><value>Retour au classement</value></data>
+  <data name="Evaluation_NotFound" xml:space="preserve"><value>Aucune évaluation pour cette action.</value></data>
+  <data name="Evaluation_Archived" xml:space="preserve"><value>Cette action a été retirée du classement. Son historique reste consultable.</value></data>
+  <data name="Evaluation_ArchivedRow" xml:space="preserve"><value>Évaluation retirée du classement</value></data>
+  <data name="Evaluation_History" xml:space="preserve"><value>Historique des évaluations</value></data>
+  <data name="Evaluation_EvaluatedOn" xml:space="preserve"><value>Évaluée le {0}</value></data>
+  <data name="Evaluation_Tab_Analysis" xml:space="preserve"><value>Analyse</value></data>
+  <data name="Evaluation_Tab_Report" xml:space="preserve"><value>Rapport complet</value></data>
+  <data name="Evaluation_Criteria" xml:space="preserve"><value>Grille moat</value></data>
+  <data name="Evaluation_PartialData" xml:space="preserve"><value>Données partielles</value></data>
+  <data name="Evaluation_NoDetails" xml:space="preserve"><value>Le détail de cette évaluation n'est pas disponible.</value></data>
+  <data name="Evaluation_Valuation" xml:space="preserve"><value>Valorisation</value></data>
+  <data name="Evaluation_Price" xml:space="preserve"><value>Cours</value></data>
+  <data name="Evaluation_Per" xml:space="preserve"><value>PER</value></data>
+  <data name="Evaluation_EvEbitda" xml:space="preserve"><value>VE / EBITDA</value></data>
+  <data name="Evaluation_EntryPrice" xml:space="preserve"><value>Prix d'entrée</value></data>
+  <data name="Evaluation_Catalysts" xml:space="preserve"><value>Catalyseurs</value></data>
+  <data name="Evaluation_CounterThesis" xml:space="preserve"><value>Contre-thèse</value></data>
+  <data name="Evaluation_Decorrelation" xml:space="preserve"><value>Décorrélation avec le portefeuille</value></data>
+  <data name="Moat_Criterion_switchingCost" xml:space="preserve"><value>Coûts du changement</value></data>
+  <data name="Moat_Criterion_pricingPower" xml:space="preserve"><value>Pouvoir de fixation des prix</value></data>
+  <data name="Moat_Criterion_growthNature" xml:space="preserve"><value>Nature de la croissance</value></data>
+  <data name="Moat_Criterion_guidanceTrack" xml:space="preserve"><value>Respect des objectifs annoncés</value></data>
+  <data name="Moat_Criterion_competition" xml:space="preserve"><value>Concurrence</value></data>
+  <data name="Moat_Criterion_revenueGrowth7" xml:space="preserve"><value>Croissance du CA</value></data>
+  <data name="Moat_Criterion_freeCashFlow" xml:space="preserve"><value>Free cash flow</value></data>
+  <data name="Moat_Criterion_roe15" xml:space="preserve"><value>ROE &gt; 15 %</value></data>
+  <data name="Moat_Criterion_netDebtEbitda2" xml:space="preserve"><value>Dette nette / EBITDA &lt; 2</value></data>
+  <data name="Evaluations_Compare" xml:space="preserve"><value>Comparer</value></data>
+  <data name="Evaluations_CompareHint" xml:space="preserve"><value>Cochez 2 à 3 actions pour les comparer.</value></data>
+  <data name="Evaluations_CompareUnavailable" xml:space="preserve"><value>Impossible de comparer : moins de deux actions ont une évaluation lisible.</value></data>
+  <data name="Evaluations_CompareTitle" xml:space="preserve"><value>Comparaison des évaluations</value></data>
+  <data name="Evaluation_News" xml:space="preserve"><value>Actualités</value></data>
+  <data name="Evaluation_NewsLaunch" xml:space="preserve"><value>Chercher les actualités</value></data>
+  <data name="Evaluation_NewsHint" xml:space="preserve"><value>Les actualités sont cherchées par l'agent News à la demande. Elles ne sont pas enregistrées.</value></data>
+  <data name="Evaluation_NewsRunning" xml:space="preserve"><value>Recherche des actualités en cours…</value></data>
+  <data name="Evaluation_NewsCancelled" xml:space="preserve"><value>Recherche annulée.</value></data>
+  <data name="Evaluation_NewsError" xml:space="preserve"><value>Impossible de récupérer les actualités : {0}</value></data>
+
 </root>

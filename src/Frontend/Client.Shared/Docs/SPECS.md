@@ -1,19 +1,21 @@
 # SPECS.md — Client.Shared (dashboard partagé WASM + MAUI)
 
 **Statut :** Implémenté  
-**Version :** 1.9  
-**Date :** 2026-11-02
+**Version :** 1.10  
+**Date :** 2026-12-17
 
 ---
 
 ## 1. Vue d'ensemble
 
-Ces spécifications décrivent le dashboard tel qu'il s'affiche dans les deux hôtes (site `src/Frontend/Client/` et application `src/Frontend/Maui/`), qui partagent le même code. Avant toute page, un **écran de connexion** (§8) protège l'ensemble ; une fois connecté, le dashboard expose deux pages, plus une troisième dans l'application Windows :
+Ces spécifications décrivent le dashboard tel qu'il s'affiche dans les deux hôtes (site `src/Frontend/Client/` et application `src/Frontend/Maui/`), qui partagent le même code. Avant toute page, un **écran de connexion** (§8) protège l'ensemble ; une fois connecté, le dashboard expose les pages suivantes, dont une réservée à l'application Windows :
 
 | Route | Vue |
 |---|---|
 | `/` | Dashboard — état instantané du portefeuille |
 | `/suivi` | Suivi — évolution de la performance dans le temps et échéancier de remboursement obligataire |
+| `/evaluations` | Classement des évaluations d'actions (grille moat) — voir §11 |
+| `/evaluations/{isin}` | Détail et historique des évaluations d'une action — voir §11.3 |
 | `/analyse` | Analyse du portefeuille — application Windows uniquement (voir §3.7) |
 
 ---
@@ -199,12 +201,12 @@ Tant que l'utilisateur n'est pas authentifié, seul `LoginGate` est affiché (lo
 
 ## 9. Barre d'application et menu « ⋮ »
 
-Barre en haut de page : logo + titre, liens **Portefeuille** (`/`), **Suivi** (`/suivi`) et, dans l'application Windows uniquement, **Analyse** (`/analyse`), puis le menu « ⋮ » :
+Barre en haut de page : logo + titre, liens **Portefeuille** (`/`), **Suivi** (`/suivi`), **Évaluations** (`/evaluations`) et, dans l'application Windows uniquement, **Analyse** (`/analyse`), puis le menu « ⋮ » :
 
 | Entrée | Action |
 |---|---|
 | Masquer / Afficher les montants | Bascule le mode confidentialité (§7) |
-| Synchroniser | Relance l'ETL via `POST /api/sync`, puis recharge les données des pages ouvertes sans recharger le navigateur : l'écran actuel reste affiché, avec un spinner dans le menu. Notification ensuite : succès (avec le nombre d'actifs ajoutés s'il est > 0) ou erreur. Si seul le rechargement échoue, l'écran garde ses données et une erreur le signale |
+| Synchroniser | Relance l'ETL via `POST /api/sync`, puis recharge les données des pages ouvertes (dashboard, suivi, classement des évaluations) sans recharger le navigateur : l'écran actuel reste affiché, avec un spinner dans le menu. Notification ensuite : succès (avec le nombre d'actifs ajoutés s'il est > 0) ou erreur. Si seul le rechargement échoue, l'écran garde ses données et une erreur le signale |
 | Documentation | Ouvre `docs/presentation.pdf` du site (lien absolu construit depuis l'URL de l'Api — nouvel onglet / navigateur externe) |
 | Déconnexion | Efface la session et revient à l'écran de connexion |
 
@@ -216,3 +218,48 @@ Barre en haut de page : logo + titre, liens **Portefeuille** (`/`), **Suivi** (`
 |---|---|
 | Site (`src/Frontend/Client/`) | Stockage de session dans `localStorage` ; Api à la même origine que le site |
 | Application Windows (`src/Frontend/Maui/`) | Stockage chiffré (`SecureStorage`) ; Api de production (URL fixe) ; voir `src/Frontend/Maui/Docs/SPECS.md` |
+
+---
+
+## 11. Évaluations d'actions (`/evaluations`)
+
+Les évaluations sont enregistrées par l'outil MCP `save_stock_evaluation` (grille moat : 9 critères notés sur 10, score sur 90) ; le dashboard les consulte et les archive, sans jamais en créer. Données : `GET /api/evaluations` (classement), `GET /api/evaluations/{isin}` (historique avec détail et rapport), `DELETE /api/evaluations/{isin}` (archivage) — voir `src/Backend/Api/Docs/SPECS.md`.
+
+### 11.1 Classement
+
+| Colonne | Contenu |
+|---|---|
+| (case) | Sélection pour la comparaison (§11.4) — 3 au plus, les autres cases se grisent |
+| Rang | Position dans le classement complet (score puis date décroissants) ; un filtre ne renumérote pas |
+| Nom, Pays, Secteur | Tels qu'enregistrés |
+| Capitalisation | Small / Mid / Large |
+| Enveloppe | PEA / CTO |
+| Score | Pastille `score/90` : vert ≥ 64, orange 50–63, rouge < 50 ; flèche ↑ ou ↓ si l'évaluation précédente avait un autre score, avec en infobulle « ancien → nouveau (évaluation du jj/mm/aaaa) ». Un clic ouvre le panneau (§11.2) |
+| Verdict | GO (vert), GO conditionnel (bleu), Neutre (gris), NO-GO (rouge) |
+| Date | Date de la dernière évaluation |
+| Statut | Portefeuille (prioritaire), Watchlist ou « — » |
+| (corbeille) | Retire l'action du classement après confirmation « Supprimer X du classement ? » ; l'historique reste dans le Sheet. Notification de succès ou d'erreur |
+
+- Filtres combinables, effaçables : verdict, statut, enveloppe, pays (liste construite à partir des évaluations).
+- Un clic sur la ligne ouvre la page de l'action (§11.3).
+- Classement vide : « Aucune évaluation enregistrée. » ; aucun résultat filtré : « Aucune évaluation ne correspond aux filtres. »
+
+### 11.2 Panneau latéral
+
+S'ouvre à droite sans quitter le classement ; contenu chargé à l'ouverture (dernière évaluation non archivée). Il affiche le détail commun (§11.5), un lien vers la page de l'action et un bouton de fermeture. Retirer l'action affichée ferme le panneau.
+
+### 11.3 Page d'une action (`/evaluations/{isin}`)
+
+En-tête (nom ; ticker · ISIN · pays · secteur · enveloppe · taille), détail commun (§11.5) de la dernière évaluation, et historique de toutes ses évaluations (date, score, verdict), les évaluations archivées étant grisées. Une action retirée du classement reste consultable depuis un lien, avec un bandeau qui le signale. ISIN inconnu : « Aucune évaluation pour cette action. »
+
+**Application Windows uniquement :** un panneau « Actualités » lance l'agent Actualités sur demande (nom et ISIN de l'action), avec progression et bouton Annuler ; la réponse est affichée mais jamais enregistrée. Quitter la page ou changer d'action annule la recherche. Absent du site.
+
+### 11.4 Comparaison
+
+Le bouton **Comparer (n/3)** est actif à partir de deux actions cochées. Il ouvre une boîte de dialogue avec un radar des 9 critères (une série par action, échelle fixe de 0 à 10) et un tableau : score, verdict, statut, puis une ligne par critère. Un critère absent compte 0. Si moins de deux actions ont une évaluation lisible, un message d'erreur remplace la boîte de dialogue.
+
+### 11.5 Détail commun d'une évaluation
+
+Score, verdict, date, synthèse, puis deux onglets :
+- **Analyse** : les 9 critères dans l'ordre de la grille (barre sur 10 colorée comme le score, justification, icône « Données partielles » le cas échéant), valorisation (cours, PER, VE/EBITDA, prix d'entrée ; une valeur absente n'est pas affichée), catalyseurs, contre-thèse, décorrélation avec le portefeuille.
+- **Rapport complet** : le rapport markdown (titres, listes, tableaux). Le HTML qu'il contient est affiché comme du texte, et seuls les liens web (`http`, `https`, `mailto`) et relatifs sont conservés. Onglet grisé s'il n'y a pas de rapport.

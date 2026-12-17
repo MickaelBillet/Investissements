@@ -144,3 +144,15 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* Evaluation reports (MarkdownView): MudBlazor does not style plain HTML elements. */
+.markdown-body { color: #37352F; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3 { margin: 16px 0 8px; font-weight: 600; }
+.markdown-body h1 { font-size: 20px; }
+.markdown-body h2 { font-size: 17px; }
+.markdown-body h3 { font-size: 15px; }
+.markdown-body p, .markdown-body ul, .markdown-body ol { margin: 0 0 8px; }
+.markdown-body ul, .markdown-body ol { padding-left: 24px; }
+.markdown-body table { border-collapse: collapse; margin: 8px 0; display: block; overflow-x: auto; }
+.markdown-body th, .markdown-body td { border: 1px solid #E9E9E7; padding: 4px 8px; }
+.markdown-body th { background: #F7F7F5; font-weight: 600; }
+.markdown-body code { background: #F7F7F5; padding: 1px 4px; border-radius: 3px; }

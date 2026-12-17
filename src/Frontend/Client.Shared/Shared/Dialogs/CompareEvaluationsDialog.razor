@@ -1,0 +1,89 @@
+@using InvestissementsDashboard.Client.Utils
+@inject ILocalizationService L
+
+<MudDialog>
+    <DialogContent>
+        <div class="compare-radar">
+            <ApexChart TItem="CriterionPoint" Options="_options" Height="@("380")">
+                @foreach (var compared in Evaluations)
+                {
+                    <ApexPointSeries @key="compared.Evaluation.Isin" TItem="CriterionPoint"
+                                     Items="@compared.Points"
+                                     Name="@compared.Evaluation.Name"
+                                     SeriesType="SeriesType.Radar"
+                                     XValue="@(p => L.Translate($"Moat_Criterion_{p.Key}"))"
+                                     YValue="@(p => (decimal)p.Score)" />
+                }
+            </ApexChart>
+        </div>
+
+        <MudSimpleTable Dense="true" Elevation="0" Class="compare-table mt-2" Style="border:1px solid #E9E9E7;">
+            <thead>
+                <tr>
+                    <th />
+                    @foreach (var compared in Evaluations)
+                    {
+                        <th style="text-align:center;">@compared.Evaluation.Name</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                <tr data-row="score">
+                    <td style="color:#787774;">@L.Translate("Col_Score")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;">
+                            <MoatScoreChip Score="@compared.Evaluation.Score" ScoreMax="@compared.Evaluation.ScoreMax" />
+                        </td>
+                    }
+                </tr>
+                <tr data-row="verdict">
+                    <td style="color:#787774;">@L.Translate("Col_Verdict")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;">@L.Translate(ScoreBand.VerdictKey(compared.Evaluation.Verdict))</td>
+                    }
+                </tr>
+                <tr data-row="status">
+                    <td style="color:#787774;">@L.Translate("Col_Status")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;">@L.Translate(ScoreBand.StatusKey(compared.Status))</td>
+                    }
+                </tr>
+                @for (var i = 0; i < MoatCriteria.Keys.Count; i++)
+                {
+                    var index = i;
+                    <tr data-row="@MoatCriteria.Keys[index]">
+                        <td style="color:#787774;">@L.Translate($"Moat_Criterion_{MoatCriteria.Keys[index]}")</td>
+                        @foreach (var compared in Evaluations)
+                        {
+                            <td style="text-align:center;">@compared.Points[index].Score</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">@L.Translate("Common_Close")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<ComparedEvaluation> Evaluations { get; set; } = [];
+
+    // The scale is fixed on the criterion maximum, so that two comparisons read the same way.
+    private readonly ApexChartOptions<CriterionPoint> _options = new()
+    {
+        Colors = ["#2383E2", "#E06D6D", "#4DAB9A"],
+        Yaxis = [new YAxis { Min = 0, Max = MoatCriteria.CriterionMax, TickAmount = 5 }],
+        Legend = new Legend { Position = LegendPosition.Bottom },
+        Stroke = new Stroke { Width = 2 },
+        Fill = new Fill { Opacity = 0.15 },
+    };
+
+    private void Close() => MudDialog.Close();
+}
