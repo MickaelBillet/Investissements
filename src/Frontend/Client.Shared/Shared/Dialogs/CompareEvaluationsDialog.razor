@@ -4,7 +4,7 @@
 <MudDialog>
     <DialogContent>
         <div class="compare-radar">
-            <ApexChart TItem="CriterionPoint" Options="_options" Height="@("380")">
+            <ApexChart TItem="CriterionPoint" Options="_options" Height="@("560")">
                 @foreach (var compared in Evaluations)
                 {
                     <ApexPointSeries @key="compared.Evaluation.Isin" TItem="CriterionPoint"

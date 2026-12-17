@@ -1,3 +1,4 @@
+using ApexCharts;
 using Bunit;
 using InvestissementsDashboard.Client.Model;
 using InvestissementsDashboard.Client.Shared.Dialogs;
@@ -62,5 +63,16 @@ public class CompareEvaluationsDialogTests : BunitContext, IAsyncLifetime
             Compared("XX0000000002", "Beta Services", 55, 6, EvaluationStatus.None));
 
         Assert.NotNull(provider.Find(".compare-radar"));
+    }
+
+    [Fact]
+    public async Task CompareEvaluationsDialog_Rendered_RadarIsTallEnoughToRead()
+    {
+        var provider = await OpenAsync(
+            Compared("XX0000000001", "Alpha Industries", 72, 8, EvaluationStatus.None),
+            Compared("XX0000000002", "Beta Services", 55, 6, EvaluationStatus.None));
+
+        var chart = provider.FindComponent<ApexChart<CriterionPoint>>();
+        Assert.True(int.Parse(chart.Instance.Height!.ToString()!) >= 500);
     }
 }

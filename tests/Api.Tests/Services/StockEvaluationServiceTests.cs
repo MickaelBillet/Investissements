@@ -50,8 +50,8 @@ public class StockEvaluationServiceTests
     private static IReadOnlyList<object> Row(
         string isin, string date, int score,
         string name = "Convatec Group plc", string verdict = "NoGo", object? archived = null,
-        string detailsJson = "", string report = "", string type = "Moat", string id = "id")
-        => [id, isin, "TCK", name, "Royaume-Uni", "Healthcare", "Large", "CTO", type, date,
+        string detailsJson = "", string report = "", string type = "Moat", string id = "id", string envelope = "CTO")
+        => [id, isin, "TCK", name, "Royaume-Uni", "Healthcare", "Large", envelope, type, date,
             (long)score, 90L, verdict, 215.5, "GBX", "Résumé", detailsJson, archived ?? false, report];
 
     private void SheetContains(params IReadOnlyList<object>[] rows)
@@ -80,6 +80,14 @@ public class StockEvaluationServiceTests
         Assert.Equal(50, row.PreviousScore);
         Assert.Equal(new DateOnly(2026, 6, 1), row.PreviousEvaluationDate);
         Assert.Null(row.Details);
+    }
+
+    [Fact]
+    public async Task GetRankingAsync_LifeInsuranceRow_IsRead()
+    {
+        SheetContains(Row(Convatec, "2026-12-12", 46, envelope: "LifeInsurance"));
+
+        Assert.Equal(Envelope.LifeInsurance, Assert.Single(await CreateService().GetRankingAsync()).Envelope);
     }
 
     [Fact]

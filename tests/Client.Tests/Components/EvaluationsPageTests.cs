@@ -190,4 +190,48 @@ public class EvaluationsPageTests : BunitContext, IAsyncLifetime
 
         Assert.Empty(cut.FindAll(".evaluation-news"));
     }
+
+    [Fact]
+    public void EvaluationDetail_LifeInsurance_ShowsTranslatedEnvelopeInTheHeader()
+    {
+        _service.Setup(s => s.GetHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([TestData.Evaluation() with { Envelope = Envelope.LifeInsurance }]);
+
+        var cut = Render<EvaluationDetail>(p => p.Add(c => c.Isin, "XX0000000001"));
+
+        Assert.Contains("Assurance vie", cut.Markup);
+    }
+
+    [Fact]
+    public void Evaluations_Rendered_HasNoEnvelopeColumn()
+    {
+        SetupRanking(TestData.EvaluationRow(isin: "XX0000000001", envelope: Envelope.LifeInsurance));
+
+        var cut = Render<Evaluations>();
+
+        Assert.DoesNotContain(TestData.Translate("Col_Envelope"), cut.Markup);
+        Assert.DoesNotContain("Assurance vie", cut.Markup);
+    }
+
+    [Fact]
+    public void Evaluations_KnownSector_ShowsFrenchLabel()
+    {
+        SetupRanking(TestData.EvaluationRow(isin: "XX0000000001", sector: "Healthcare"));
+
+        var cut = Render<Evaluations>();
+
+        Assert.Contains("Santé", cut.Find("tbody tr").TextContent);
+    }
+
+    [Fact]
+    public void EvaluationDetail_KnownSector_ShowsFrenchLabelInTheHeader()
+    {
+        _service.Setup(s => s.GetHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([TestData.Evaluation(sector: "Consumer Staples")]);
+
+        var cut = Render<EvaluationDetail>(p => p.Add(c => c.Isin, "XX0000000001"));
+
+        Assert.Contains("Conso. courante", cut.Markup);
+        Assert.DoesNotContain("Consumer Staples", cut.Markup);
+    }
 }

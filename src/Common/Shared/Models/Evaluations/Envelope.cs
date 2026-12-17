@@ -8,4 +8,5 @@ public enum Envelope
 {
     PEA,
     CTO,
+    LifeInsurance,
 }

@@ -18,10 +18,11 @@ public class StockEvaluationValidatorTests
         string? evaluationDate = null,
         Dictionary<string, MoatCriterionInput?>? criteria = null,
         string? report = "# Rapport",
-        string? summary = "Bonne entreprise, trop chère.")
+        string? summary = "Bonne entreprise, trop chère.",
+        string? envelope = "CTO")
         => new(
             Isin: isin, Ticker: " CTEC ", Name: " Convatec Group plc ", Country: "Royaume-Uni", Sector: "Healthcare",
-            CapSize: "large", Envelope: "CTO", Type: type, EvaluationDate: evaluationDate,
+            CapSize: "large", Envelope: envelope, Type: type, EvaluationDate: evaluationDate,
             Score: score, ScoreMax: scoreMax, Verdict: verdict, EntryPrice: 215m, Currency: "GBX", Summary: summary,
             Details: new MoatDetailsInput(
                 Criteria: criteria ?? AllCriteria(5),
@@ -249,4 +250,11 @@ public class StockEvaluationValidatorTests
         Assert.Contains(errors, e => e.Contains("« name »"));
         Assert.Contains(errors, e => e.Contains("« summary »"));
     }
+
+    [Theory]
+    [InlineData("PEA", Envelope.PEA)]
+    [InlineData("cto", Envelope.CTO)]
+    [InlineData("LifeInsurance", Envelope.LifeInsurance)]
+    public void Validate_KnownEnvelope_IsAccepted(string envelope, Envelope expected)
+        => Assert.Equal(expected, StockEvaluationValidator.Validate(ValidInput(envelope: envelope), "id", Today).Envelope);
 }

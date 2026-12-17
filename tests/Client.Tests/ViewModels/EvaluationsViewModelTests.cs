@@ -29,9 +29,9 @@ public class EvaluationsViewModelTests
     }
 
     private static EvaluationRankingRow Row(string isin, int score = 70, DateOnly? date = null, MoatVerdict verdict = MoatVerdict.Go,
-        string country = "France", Envelope envelope = Envelope.PEA, bool inPortfolio = false, bool inWatchlist = false) =>
+        string country = "France", bool inPortfolio = false, bool inWatchlist = false) =>
         TestData.EvaluationRow(isin: isin, name: $"Société {isin}", score: score, date: date, verdict: verdict,
-            country: country, envelope: envelope, inPortfolio: inPortfolio, inWatchlist: inWatchlist);
+            country: country, inPortfolio: inPortfolio, inWatchlist: inWatchlist);
 
     // ── Loading ───────────────────────────────────────────────────────────────
 
@@ -98,20 +98,18 @@ public class EvaluationsViewModelTests
     public async Task Rows_WithEveryFilter_CombinesThem()
     {
         var vm = await LoadedVm(
-            Row("A", country: "France", envelope: Envelope.PEA, inPortfolio: true),
-            Row("B", country: "France", envelope: Envelope.CTO, inPortfolio: true),
-            Row("C", country: "Allemagne", envelope: Envelope.PEA, inPortfolio: true),
-            Row("D", country: "France", envelope: Envelope.PEA));
+            Row("A", country: "France", inPortfolio: true),
+            Row("B", country: "Allemagne", inPortfolio: true),
+            Row("C", country: "France"));
 
         vm.StatusFilter = EvaluationStatus.Portfolio;
-        vm.EnvelopeFilter = Envelope.PEA;
         vm.CountryFilter = "france";
 
         Assert.Equal("A", Assert.Single(vm.Rows).Row.Isin);
         Assert.True(vm.HasFilter);
 
         vm.ClearFilters();
-        Assert.Equal(4, vm.Rows.Count);
+        Assert.Equal(3, vm.Rows.Count);
         Assert.False(vm.HasFilter);
     }
 

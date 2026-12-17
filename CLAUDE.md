@@ -256,7 +256,7 @@ Une ligne par évaluation d'action (historique conservé : une nouvelle évaluat
 | 4 | E | `Country` | |
 | 5 | F | `Sector` | |
 | 6 | G | `CapSize` | `Small` / `Mid` / `Large` |
-| 7 | H | `Envelope` | `PEA` / `CTO` |
+| 7 | H | `Envelope` | `PEA` / `CTO` / `LifeInsurance` (assurance vie) |
 | 8 | I | `Type` | `Moat` (seule grille en v1 ; le stress test s'ajoutera sans migration) |
 | 9 | J | `EvaluationDate` | Texte `yyyy-MM-dd` (date du jour par défaut, ou date d'origine d'une analyse ancienne) |
 | 10 | K | `Score` | Entier, 0 à `ScoreMax` |

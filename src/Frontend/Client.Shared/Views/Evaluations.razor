@@ -45,13 +45,6 @@ else
                 <MudSelectItem T="EvaluationStatus?" Value="@status">@L.Translate(ScoreBand.StatusKey(status))</MudSelectItem>
             }
         </MudSelect>
-        <MudSelect T="Envelope?" @bind-Value="ViewModel.EnvelopeFilter" Label="@L.Translate("Col_Envelope")"
-                   Dense="true" Clearable="true" Style="min-width:120px;">
-            @foreach (var envelope in Enum.GetValues<Envelope>())
-            {
-                <MudSelectItem T="Envelope?" Value="@envelope">@envelope</MudSelectItem>
-            }
-        </MudSelect>
         <MudSelect T="string" @bind-Value="ViewModel.CountryFilter" Label="@L.Translate("Col_Country")"
                    Dense="true" Clearable="true" Style="min-width:140px;">
             @foreach (var country in ViewModel.Countries)
@@ -71,7 +64,6 @@ else
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Country")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Sector")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_CapSize")</MudTh>
-            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Envelope")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Score")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Verdict")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_EvaluationDate")</MudTh>
@@ -90,9 +82,8 @@ else
             <MudTd DataLabel="@L.Translate("Col_Rank")">@context.Rank</MudTd>
             <MudTd DataLabel="@L.Translate("Col_Name")" Style="font-weight:500;">@context.Row.Name</MudTd>
             <MudTd DataLabel="@L.Translate("Col_Country")">@context.Row.Country</MudTd>
-            <MudTd DataLabel="@L.Translate("Col_Sector")">@context.Row.Sector</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Sector")">@SectorLabel.Translate(context.Row.Sector, L.Translate)</MudTd>
             <MudTd DataLabel="@L.Translate("Col_CapSize")">@L.Translate($"Evaluation_CapSize_{context.Row.CapSize}")</MudTd>
-            <MudTd DataLabel="@L.Translate("Col_Envelope")">@context.Row.Envelope</MudTd>
             <MudTd DataLabel="@L.Translate("Col_Score")">
                 <MoatScoreChip Score="@context.Row.Score" ScoreMax="@context.Row.ScoreMax"
                                PreviousScore="@context.Row.PreviousScore"
@@ -192,7 +183,7 @@ else
         await Dialogs.ShowAsync<CompareEvaluationsDialog>(
             L.Translate("Evaluations_CompareTitle"),
             new DialogParameters<CompareEvaluationsDialog> { { x => x.Evaluations, compared } },
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true });
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true });
     }
 
     private void OnPanelOpenChanged(bool open)

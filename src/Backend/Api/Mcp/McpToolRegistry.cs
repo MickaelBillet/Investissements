@@ -83,6 +83,18 @@ internal static class McpToolRegistry
 
     private static object Text(string description) => new { type = "string", description };
 
+    // The dashboard shows these texts to the owner as they are stored. A request to "justify" or
+    // "summarise" made the client compress a clear analysis into terse notes, so the schema asks
+    // for a verbatim copy of what the user already read.
+    internal const string VerbatimInstruction =
+        "Copy verbatim the text as written in the analysis shown to the user: complete French sentences, "
+        + "no abbreviations. Do not shorten, summarise or rewrite it.";
+
+    private static object VerbatimText(string what) => Text($"{what} {VerbatimInstruction}");
+
+    private static object VerbatimList(string what) =>
+        new { type = "array", description = $"{what} One item per point.", items = Text(VerbatimInstruction) };
+
     private static object SaveStockEvaluationSchema()
     {
         var criterion = new
@@ -91,7 +103,7 @@ internal static class McpToolRegistry
             properties = new Dictionary<string, object>
             {
                 ["score"]       = new { type = "integer", minimum = 0, maximum = MoatCriteria.CriterionMax },
-                ["comment"]     = Text("Short justification of the score."),
+                ["comment"]     = VerbatimText("Justification of the score: the criterion's paragraph of the analysis."),
                 ["partialData"] = new { type = "boolean", description = "True when the score rests on incomplete data." }
             },
             required = new[] { "score", "comment", "partialData" }
@@ -108,7 +120,7 @@ internal static class McpToolRegistry
                 ["country"]        = Text("Country of the company, in French (e.g. Royaume-Uni)."),
                 ["sector"]         = Text("Economic sector (e.g. Healthcare)."),
                 ["capSize"]        = new { type = "string", @enum = new[] { "Small", "Mid", "Large" } },
-                ["envelope"]       = new { type = "string", @enum = new[] { "PEA", "CTO" } },
+                ["envelope"]       = new { type = "string", @enum = Enum.GetNames<Envelope>(), description = "Tax envelope: PEA, CTO, or LifeInsurance (French assurance vie)." },
                 ["type"]           = new { type = "string", @enum = new[] { "Moat" } },
                 ["evaluationDate"] = Text("Date of the analysis, yyyy-MM-dd. Omit for today; set it to export an older analysis."),
                 ["score"]          = new { type = "integer", minimum = 0, maximum = MoatCriteria.ScoreMax, description = "Total score." },
@@ -135,7 +147,7 @@ internal static class McpToolRegistry
                             properties = MoatCriteria.Keys.ToDictionary(k => k, _ => (object)criterion),
                             required = MoatCriteria.Keys
                         },
-                        ["decorrelation"] = Text("How the stock decorrelates from the portfolio."),
+                        ["decorrelation"] = VerbatimText("How the stock decorrelates from the portfolio."),
                         ["valuation"] = new
                         {
                             type = "object",
@@ -147,8 +159,8 @@ internal static class McpToolRegistry
                                 ["entryPrice"] = new { type = "number" }
                             }
                         },
-                        ["catalysts"]      = new { type = "array", items = new { type = "string" } },
-                        ["counterThesis"]  = new { type = "array", items = new { type = "string" } },
+                        ["catalysts"]      = VerbatimList("Catalysts of the analysis."),
+                        ["counterThesis"]  = VerbatimList("Arguments of the counter-thesis."),
                         ["reportMarkdown"] = Text("Full report in markdown, at most 50 000 characters.")
                     },
                     required = new[] { "criteria" }

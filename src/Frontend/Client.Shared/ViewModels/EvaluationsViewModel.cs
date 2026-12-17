@@ -26,10 +26,9 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
 
     public MoatVerdict?      VerdictFilter  { get; set; }
     public EvaluationStatus? StatusFilter   { get; set; }
-    public Envelope?         EnvelopeFilter { get; set; }
     public string?           CountryFilter  { get; set; }
 
-    public bool HasFilter => VerdictFilter is not null || StatusFilter is not null || EnvelopeFilter is not null || CountryFilter is not null;
+    public bool HasFilter => VerdictFilter is not null || StatusFilter is not null || CountryFilter is not null;
 
     public int TotalCount => _ranking.Count;
 
@@ -44,7 +43,6 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
         _ranking.Where(r =>
                 (VerdictFilter is null || r.Row.Verdict == VerdictFilter) &&
                 (StatusFilter is null || r.Status == StatusFilter) &&
-                (EnvelopeFilter is null || r.Row.Envelope == EnvelopeFilter) &&
                 (CountryFilter is null || string.Equals(r.Row.Country, CountryFilter, StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
@@ -165,7 +163,6 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
     {
         VerdictFilter = null;
         StatusFilter = null;
-        EnvelopeFilter = null;
         CountryFilter = null;
     }
 

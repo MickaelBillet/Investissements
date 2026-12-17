@@ -90,8 +90,8 @@ internal static class TestData
         string isin = "XX0000000001", string name = "Alpha Industries", int score = 70,
         MoatVerdict verdict = MoatVerdict.Go, DateOnly? date = null, string country = "France",
         Envelope envelope = Envelope.PEA, bool inPortfolio = false, bool inWatchlist = false,
-        int? previousScore = null, DateOnly? previousDate = null) =>
-        new(isin, "ALPH", name, country, "Industrie", CapSize.Mid, envelope, EvaluationType.Moat,
+        int? previousScore = null, DateOnly? previousDate = null, string sector = "Industrial") =>
+        new(isin, "ALPH", name, country, sector, CapSize.Mid, envelope, EvaluationType.Moat,
             date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, null, null, "Synthèse.",
             previousScore, previousDate, inPortfolio, inWatchlist);
 
@@ -103,8 +103,8 @@ internal static class TestData
     public static StockEvaluation Evaluation(
         string isin = "XX0000000001", string name = "Alpha Industries", int score = 70,
         MoatVerdict verdict = MoatVerdict.Go, DateOnly? date = null, bool isArchived = false,
-        MoatDetails? details = null, string? report = "# Rapport") =>
-        new(Guid.NewGuid().ToString(), isin, "ALPH", name, "France", "Industrie", CapSize.Mid, Envelope.PEA,
+        MoatDetails? details = null, string? report = "# Rapport", string sector = "Industrial") =>
+        new(Guid.NewGuid().ToString(), isin, "ALPH", name, "France", sector, CapSize.Mid, Envelope.PEA,
             EvaluationType.Moat, date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, 38m, "EUR",
             "Synthèse.", isArchived, details ?? MoatDetails(), report);
 }
