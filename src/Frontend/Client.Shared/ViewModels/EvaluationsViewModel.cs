@@ -224,9 +224,10 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
     private void Apply(IReadOnlyList<EvaluationRankingRow> rows)
     {
         _ranking = rows
-            // Same order as the Api: a v1 row has no verdict score and sorts after the v2 ones.
-            .OrderByDescending(r => r.VerdictScore)
-            .ThenByDescending(r => r.Score)
+            // Unlike the Api, which ranks by verdict score: the page ranks the quality of the companies, the only score
+            // that v1 and v2 rows share. At equal quality, a v1 row, which has no verdict score, comes last.
+            .OrderByDescending(r => r.Score)
+            .ThenByDescending(r => r.VerdictScore)
             .ThenByDescending(r => r.EvaluationDate)
             .Select((r, i) => new RankedEvaluation(i + 1, r, ScoreBand.StatusOf(r)))
             .ToList();
