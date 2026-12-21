@@ -230,7 +230,7 @@ Les évaluations sont enregistrées par l'outil MCP `save_stock_evaluation` (gri
 | Colonne | Contenu |
 |---|---|
 | (case) | Sélection pour la comparaison (§11.4) — 3 au plus, les autres cases se grisent |
-| Rang | Position dans le classement complet (score sur 100, puis moat, puis date, décroissants ; les évaluations v1 en dernier) ; un filtre ne renumérote pas |
+| Rang | Position dans le classement complet (score moat, puis score sur 100, puis date, décroissants ; à moat égal, les évaluations v1 après les v2) ; un filtre ne renumérote pas |
 | Nom, Pays | Tels qu'enregistrés |
 | Secteur | Traduit avec les libellés des donuts sectoriels du dashboard (« Healthcare » → « Santé », « Consumer Staples » → « Conso. courante ») ; un secteur inconnu s'affiche tel qu'enregistré |
 | Capitalisation | Small / Mid / Large |

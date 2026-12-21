@@ -50,15 +50,16 @@ public class EvaluationsViewModelTests
     }
 
     [Fact]
-    public async Task InitializeAsync_MixedMethods_RanksByVerdictScoreThenScoreWithV1Last()
+    public async Task InitializeAsync_MixedMethods_RanksByMoatScoreThenVerdictScore()
     {
         var vm = await LoadedVm(
-            Row("V1", score: 90),
-            Row("A", score: 60).AsV2(62),
-            Row("B", score: 70).AsV2(62),
-            Row("C", score: 50).AsV2(80));
+            Row("A", score: 50).AsV2(80),
+            Row("B", score: 70),
+            Row("C", score: 70).AsV2(62),
+            Row("D", score: 70).AsV2(66),
+            Row("V1", score: 90));
 
-        Assert.Equal(["C", "B", "A", "V1"], vm.Rows.Select(r => r.Row.Isin));
+        Assert.Equal(["V1", "D", "C", "B", "A"], vm.Rows.Select(r => r.Row.Isin));
     }
 
     [Fact]
