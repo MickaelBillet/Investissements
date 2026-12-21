@@ -215,6 +215,8 @@ Voir `CLAUDE.md` (racine) §5.2.4 pour le détail côté Client (écran de conne
 
 **Annotations :** chaque outil porte `annotations.readOnlyHint` — `true` pour tous, sauf `save_stock_evaluation` (`readOnlyHint: false`, `destructiveHint: false`). Ce sont des indications pour le client (par exemple pour demander une confirmation avant d'écrire), pas un contrôle d'accès. Le serveur annonce toujours le protocole `2024-11-05` : les annotations y sont un champ en plus, qu'un client qui ne les connaît pas ignore.
 
+**Nombres en texte :** les arguments de `save_stock_evaluation` acceptent `"40"` comme `40`. Une conversation ouverte avant un changement de schéma ignore le type des nouveaux champs et les envoie en texte.
+
 **Erreurs d'un outil :** une entrée refusée par `save_stock_evaluation` (arguments illisibles ou validation) est un **résultat** d'outil avec `isError: true` et la liste des problèmes, pas une erreur JSON-RPC : le modèle lit ce message et corrige son appel. Les erreurs de paramètres des outils de lecture et les erreurs techniques restent des erreurs JSON-RPC.
 
 **Transport :** Streamable HTTP (POST uniquement). Compatible avec Claude Code, Claude Desktop et Claude Web.

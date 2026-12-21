@@ -423,6 +423,33 @@ public class McpHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_SaveStockEvaluation_WithNumbersSentAsText_ReadsThem()
+    {
+        var evaluations = new Mock<IStockEvaluationService>();
+        StockEvaluationInput? received = null;
+        evaluations.Setup(s => s.SaveAsync(It.IsAny<StockEvaluationInput>(), It.IsAny<CancellationToken>()))
+                   .Callback<StockEvaluationInput, CancellationToken>((input, _) => received = input)
+                   .ReturnsAsync(SavedEvaluation());
+
+        var response = await CreateHandler(evaluations: evaluations).HandleAsync(Request("tools/call", new
+        {
+            name = "save_stock_evaluation",
+            arguments = new
+            {
+                score = "46", quality = "51", price = "40", trend = "50", trendPhase = "2", verdictScore = "47", entryPrice = "215.5",
+                details = new { criteria = new { switchingCost = new { score = "8", comment = "c", partialData = false } } }
+            }
+        }), default);
+
+        Assert.Null(AssertSuccessResult<McpToolsCallResult>(response).IsError);
+        Assert.NotNull(received);
+        Assert.Equal((46, 51, 40, 50, 2, 47),
+            (received!.Score, received.Quality, received.Price, received.Trend, received.TrendPhase, received.VerdictScore));
+        Assert.Equal(215.5m, received.EntryPrice);
+        Assert.Equal(8, received.Details!.Criteria!["switchingCost"]!.Score);
+    }
+
+    [Fact]
     public async Task HandleAsync_SaveStockEvaluation_WhenArgumentHasWrongType_ReturnsToolErrorWithoutSaving()
     {
         var evaluations = new Mock<IStockEvaluationService>();

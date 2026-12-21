@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using InvestissementsDashboard.Api.Mcp;
 using InvestissementsDashboard.Api.Validation;
 using InvestissementsDashboard.GoogleSheets;
@@ -20,7 +21,13 @@ internal sealed class McpService : IMcpService
     private readonly ILogger<McpService>      _logger;
 
     // The arguments come from a model: field names are matched case-insensitively, as camelCase is not guaranteed.
-    private static readonly JsonSerializerOptions ArgumentsOptions = new() { PropertyNameCaseInsensitive = true };
+    // Numbers are also read from text: a conversation opened before a schema change does not know the type of the new
+    // fields and sends "40" instead of 40.
+    private static readonly JsonSerializerOptions ArgumentsOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        NumberHandling              = JsonNumberHandling.AllowReadingFromString
+    };
 
     public McpService(
         IAssetsService assets,
