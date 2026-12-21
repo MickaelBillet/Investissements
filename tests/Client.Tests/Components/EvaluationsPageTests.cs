@@ -22,6 +22,7 @@ public class EvaluationsPageTests : BunitContext, IAsyncLifetime
     {
         Services.AddMudServices(opt => opt.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddLocalizationMock();
+        Services.AddFixedTime();
         Services.AddSingleton(sp => new EvaluationDetailViewModel(_service.Object, sp.GetRequiredService<ILocalizationService>(),
             NullLogger<EvaluationDetailViewModel>.Instance));
         Services.AddSingleton(sp => new EvaluationsViewModel(_service.Object, sp.GetRequiredService<ILocalizationService>(),
@@ -51,6 +52,59 @@ public class EvaluationsPageTests : BunitContext, IAsyncLifetime
         Assert.Contains("Alpha Industries", rows[0].TextContent);
         Assert.Contains("GO conditionnel", rows[1].TextContent);
         Assert.Contains("Watchlist", rows[1].TextContent);
+    }
+
+    [Fact]
+    public void Evaluations_V2Row_ShowsComponentsScoreVerdictAndChartDate()
+    {
+        SetupRanking(TestData.EvaluationRow(score: 72).AsV2());
+
+        var cells = Render<Evaluations>().FindAll("tbody tr td")
+            .Where(td => td.HasAttribute("data-label"))
+            .ToDictionary(td => td.GetAttribute("data-label")!, td => td.TextContent.Trim());
+
+        Assert.Contains("72/90", cells["Moat"]);
+        Assert.Equal(("80", "60", "55", "66"), (cells["Q"], cells["P"], cells["T"], cells["Score"]));
+        Assert.Equal("Achat possible", cells["Verdict"]);
+        Assert.Equal("15/12/2026", cells["Graphique"]);
+    }
+
+    [Fact]
+    public void Evaluations_V1Row_IsMutedLabelledAndHasNoVerdictScore()
+    {
+        SetupRanking(TestData.EvaluationRow(isin: "XX0000000001"), TestData.EvaluationRow(isin: "XX0000000002").AsV2());
+
+        var rows = Render<Evaluations>().FindAll("tbody tr");
+
+        Assert.Null(rows[0].QuerySelector("[data-method='v1']"));
+        Assert.DoesNotContain("opacity", rows[0].GetAttribute("style"));
+        Assert.Contains("GO · v1", rows[1].QuerySelector("[data-method='v1']")!.TextContent);
+        Assert.Contains("opacity", rows[1].GetAttribute("style"));
+        Assert.Equal("—", rows[1].QuerySelector("td[data-label='Score']")!.TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(7, 0)]  // 14 days before the fixed clock
+    [InlineData(6, 1)]  // 15 days
+    public void Evaluations_ChartDate_IsMarkedStaleBeyondFourteenDays(int day, int expectedMarkers)
+    {
+        SetupRanking(TestData.EvaluationRow().AsV2(chartDate: new DateOnly(2026, 12, day)));
+
+        Assert.Equal(expectedMarkers, Render<Evaluations>().FindAll("[data-stale]").Count);
+    }
+
+    [Fact]
+    public void EvaluationDetail_MixedHistory_ShowsEachMethod()
+    {
+        _service.Setup(s => s.GetHistoryAsync("XX0000000001", It.IsAny<CancellationToken>())).ReturnsAsync([
+            TestData.Evaluation(score: 60, date: new DateOnly(2026, 1, 1)),
+            TestData.Evaluation(score: 72, date: new DateOnly(2026, 12, 16)).AsV2()]);
+
+        var history = Render<EvaluationDetail>(p => p.Add(c => c.Isin, "XX0000000001")).FindAll(".evaluation-history tbody tr");
+
+        Assert.Contains("66", history[0].TextContent);
+        Assert.Contains("Achat possible", history[0].TextContent);
+        Assert.NotNull(history[1].QuerySelector("[data-method='v1']"));
     }
 
     [Fact]

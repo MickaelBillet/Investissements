@@ -72,24 +72,15 @@ internal static class StockEvaluationValidator
         var capSize   = ParseEnum<CapSize>(input.CapSize, "capSize", errors);
         var envelope  = ParseEnum<Envelope>(input.Envelope, "envelope", errors);
 
-        // An unreadable verdict falls back to Go, the enum's default: it must not also be reported as below the threshold.
-        var errorsBeforeVerdict = errors.Count;
-        var verdict             = ParseEnum<MoatVerdict>(input.Verdict, "verdict", errors);
-        var isVerdictReadable   = errors.Count == errorsBeforeVerdict;
+        var date = string.IsNullOrWhiteSpace(input.EvaluationDate)
+            ? today
+            : ParsePastDate(input.EvaluationDate, "evaluationDate", today, errors) ?? today;
 
-        var date = today;
-        if (!string.IsNullOrWhiteSpace(input.EvaluationDate))
-        {
-            if (!DateOnly.TryParseExact(input.EvaluationDate.Trim(), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-                errors.Add($"Date « {input.EvaluationDate} » invalide : format attendu {DateFormat}.");
-            else if (date > today)
-                errors.Add($"La date d'évaluation {input.EvaluationDate} est dans le futur.");
-        }
-
-        // v1 only knows the moat grid, scored out of 90: the ranking colours and the GO threshold assume it.
+        // Only the moat grid exists, scored out of 90: the ranking colours and the quality component assume it.
         var scoreMax = input.ScoreMax ?? MoatCriteria.ScoreMax;
         if (scoreMax != MoatCriteria.ScoreMax)
             errors.Add($"« scoreMax » vaut {scoreMax} : la grille moat est notée sur {MoatCriteria.ScoreMax}.");
+        int? validScore = null;
         if (input.Score is not { } score)
         {
             errors.Add("Le champ « score » est obligatoire.");
@@ -97,8 +88,10 @@ internal static class StockEvaluationValidator
         }
         else if (score < 0 || score > scoreMax)
             errors.Add($"Score {score} hors bornes : attendu entre 0 et {scoreMax}.");
-        else if (isVerdictReadable && verdict == MoatVerdict.Go && score < MoatCriteria.GoThreshold)
-            errors.Add($"Le verdict « {MoatVerdict.Go} » demande un score d'au moins {MoatCriteria.GoThreshold} : il est de {score}.");
+        else if (scoreMax == MoatCriteria.ScoreMax)
+            validScore = score;
+
+        var conclusion = ValidateConclusion(input, validScore, today, errors);
 
         if (input.EntryPrice is < 0)
             errors.Add("« entryPrice » ne peut pas être négatif.");
@@ -127,13 +120,108 @@ internal static class StockEvaluationValidator
             EvaluationDate: date,
             Score         : score,
             ScoreMax      : scoreMax,
-            Verdict       : verdict,
+            Verdict       : conclusion.Verdict,
             EntryPrice    : input.EntryPrice,
             Currency      : string.IsNullOrWhiteSpace(input.Currency) ? null : input.Currency.Trim(),
             Summary       : summary,
             IsArchived    : false,
             Details       : details,
-            ReportMarkdown: report);
+            ReportMarkdown: report,
+            Quality       : input.Quality,
+            Price         : input.Price,
+            Trend         : input.Trend,
+            TrendPhase    : input.TrendPhase,
+            VerdictScore  : conclusion.VerdictScore,
+            ChartDate     : conclusion.ChartDate,
+            MethodVersion : VerdictMethod.V2);
+    }
+
+    // The v2 part: Q, P, T, the score they give and the verdict it gives. Each consistency check runs only when its
+    // own inputs are valid, so that one wrong value is reported once and not again through what derives from it.
+    private static (MoatVerdict Verdict, int? VerdictScore, DateOnly? ChartDate) ValidateConclusion(
+        StockEvaluationInput input, int? moatScore, DateOnly today, List<string> errors)
+    {
+        if (!string.Equals(input.MethodVersion?.Trim(), VerdictMethod.V2, StringComparison.OrdinalIgnoreCase))
+            errors.Add($"« methodVersion » vaut « {input.MethodVersion} » : seule la méthode {VerdictMethod.V2} est acceptée pour une nouvelle évaluation.");
+
+        var verdict      = ParseVerdict(input.Verdict, errors);
+        var quality      = CheckRange(input.Quality, "quality", 0, VerdictMethod.ScoreMax, errors);
+        var price        = CheckPrice(input.Price, errors);
+        var trend        = CheckRange(input.Trend, "trend", 0, VerdictMethod.ScoreMax, errors);
+        var trendPhase   = CheckRange(input.TrendPhase, "trendPhase", VerdictMethod.FirstTrendPhase, VerdictMethod.LastTrendPhase, errors);
+        var verdictScore = CheckRange(input.VerdictScore, "verdictScore", 0, VerdictMethod.ScoreMax, errors);
+
+        if (moatScore is { } moat && quality is { } q && !IsClose(q, VerdictMethod.ComputeQuality(moat)))
+            errors.Add($"« quality » vaut {q} : attendu {VerdictMethod.ComputeQuality(moat)} pour un score moat de {moat}/{MoatCriteria.ScoreMax}.");
+
+        // The sheet does not store the score, so every read computes it again: the verdict is checked against that
+        // value, not against the one sent, otherwise a rounding gap could show a verdict its own score contradicts.
+        int? computedScore = null;
+        if (quality is { } q2 && price is { } p && trend is { } t)
+        {
+            computedScore = VerdictMethod.ComputeScore(q2, p, t);
+            if (verdictScore is { } sent && !IsClose(sent, computedScore.Value))
+                errors.Add($"« verdictScore » vaut {sent} : attendu {computedScore}, soit 0,35 × {q2} + 0,35 × {p} + 0,30 × {t}.");
+        }
+
+        if (verdict is { } v && computedScore is { } total && trendPhase is { } phase
+            && VerdictMethod.ExpectedVerdict(total, phase) is var expected && v != expected)
+            errors.Add(phase == VerdictMethod.VetoTrendPhase
+                ? $"Le verdict « {v} » est impossible en phase {phase} : « {expected} » est imposé quel que soit le score."
+                : $"Le verdict « {v} » ne correspond pas à un « verdictScore » de {total} en phase {phase} : « {expected} » attendu.");
+
+        DateOnly? chartDate = null;
+        if (string.IsNullOrWhiteSpace(input.ChartDate))
+            errors.Add($"Le champ « chartDate » (date de la capture graphique, {DateFormat}) est obligatoire.");
+        else
+            chartDate = ParsePastDate(input.ChartDate, "chartDate", today, errors);
+
+        return (verdict ?? default, computedScore, chartDate);
+    }
+
+    private static bool IsClose(int sent, int expected) => Math.Abs(sent - expected) <= VerdictMethod.RoundingTolerance;
+
+    private static int? CheckRange(int? value, string field, int min, int max, List<string> errors)
+    {
+        if (value is null)
+            errors.Add($"Le champ « {field} » est obligatoire.");
+        else if (value < min || value > max)
+            errors.Add($"« {field} » vaut {value} : attendu entre {min} et {max}.");
+        else
+            return value;
+        return null;
+    }
+
+    private static int? CheckPrice(int? value, List<string> errors)
+    {
+        if (value is null)
+            errors.Add("Le champ « price » est obligatoire.");
+        else if (!VerdictMethod.PriceValues.Contains(value.Value))
+            errors.Add($"« price » vaut {value} : valeurs acceptées {string.Join(", ", VerdictMethod.PriceValues)}.");
+        else
+            return value;
+        return null;
+    }
+
+    private static MoatVerdict? ParseVerdict(string? value, List<string> errors)
+    {
+        foreach (var verdict in VerdictMethod.Verdicts)
+            if (string.Equals(verdict.ToString(), value?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return verdict;
+
+        errors.Add($"« verdict » vaut « {value} » : valeurs acceptées {string.Join(", ", VerdictMethod.Verdicts)}.");
+        return null;
+    }
+
+    private static DateOnly? ParsePastDate(string value, string field, DateOnly today, List<string> errors)
+    {
+        if (!DateOnly.TryParseExact(value.Trim(), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            errors.Add($"« {field} » vaut « {value} » : date invalide, format attendu {DateFormat}.");
+        else if (date > today)
+            errors.Add($"« {field} » vaut {value} : cette date est dans le futur.");
+        else
+            return date;
+        return null;
     }
 
     private static MoatDetails? ValidateDetails(MoatDetailsInput? input, List<string> errors)

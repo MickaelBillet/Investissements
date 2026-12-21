@@ -13,6 +13,7 @@ public class MoatDetailsViewTests : BunitContext, IAsyncLifetime
     {
         Services.AddMudServices(opt => opt.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddLocalizationMock();
+        Services.AddFixedTime();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -58,6 +59,24 @@ public class MoatDetailsViewTests : BunitContext, IAsyncLifetime
         Assert.Contains("Risque 1", cut.Markup);
         Assert.Contains("Faible corrélation.", cut.Markup);
         Assert.Contains(TestData.Translate("Evaluation_Verdict_ConditionalGo"), cut.Markup);
+    }
+
+    [Fact]
+    public void MoatDetailsView_V2_ShowsTheComponentsOfTheVerdict()
+    {
+        var cut = Render<MoatDetailsView>(p => p.Add(c => c.Evaluation, TestData.Evaluation().AsV2()));
+
+        var text = cut.Find(".verdict-components").TextContent;
+        foreach (var expected in new[] { "80", "60", "55 · phase 2 (hausse)", "66", "15/12/2026" })
+            Assert.Contains(expected, text);
+    }
+
+    [Fact]
+    public void MoatDetailsView_V1_HidesTheComponents()
+    {
+        var cut = Render<MoatDetailsView>(p => p.Add(c => c.Evaluation, TestData.Evaluation()));
+
+        Assert.Empty(cut.FindAll(".verdict-components"));
     }
 
     [Fact]

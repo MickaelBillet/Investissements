@@ -47,6 +47,7 @@ public sealed class GoogleSheetsClient : IGoogleSheetsClient, IDisposable
 
     public async Task<IReadOnlyList<IReadOnlyList<object>>> GetRangeAsync(string sheetName, CancellationToken ct = default)
     {
+        // StockEvaluations fills 25 of these 26 columns: beyond Z, a column would be silently left out until this is widened.
         var request = _sheetsService.Spreadsheets.Values.Get(_sheetId, $"{sheetName}!A:Z");
         // Raw typed values (numbers as numbers, no locale/currency formatting) — mirrors
         // what Apps Script's getValues() returns, unlike the API's formatted-string default.

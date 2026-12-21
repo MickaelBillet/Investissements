@@ -24,7 +24,14 @@ public sealed record StockEvaluationInput(
     decimal? EntryPrice,
     string? Currency,
     string? Summary,
-    MoatDetailsInput? Details
+    MoatDetailsInput? Details,
+    int? Quality = null,
+    int? Price = null,
+    int? Trend = null,
+    int? TrendPhase = null,
+    int? VerdictScore = null,
+    string? ChartDate = null,
+    string? MethodVersion = null
 );
 
 /// <summary>The <c>details</c> argument: the structure of <c>DetailsJson</c>, report included.</summary>

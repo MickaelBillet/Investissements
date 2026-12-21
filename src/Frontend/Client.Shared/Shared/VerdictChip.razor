@@ -1,0 +1,24 @@
+@using InvestissementsDashboard.Client.Utils
+@using InvestissementsDashboard.Shared.Models.Evaluations
+@inject ILocalizationService L
+
+@* A v1 verdict answers another question than a v2 one: outlined, grey and labelled, it cannot be mistaken for it. *@
+@if (VerdictMethod.IsLegacy(MethodVersion))
+{
+    <MudTooltip Text="@L.Translate("Evaluation_LegacyMethod")">
+        <MudChip T="string" Size="MudBlazor.Size.Small" Variant="Variant.Outlined" Color="@ScoreBand.ColorFor(Verdict)" data-method="@VerdictMethod.V1">
+            @L.Translate(ScoreBand.VerdictKey(Verdict)) · @VerdictMethod.V1
+        </MudChip>
+    </MudTooltip>
+}
+else
+{
+    <MudChip T="string" Size="MudBlazor.Size.Small" Color="@ScoreBand.ColorFor(Verdict)" data-method="@VerdictMethod.V2">
+        @L.Translate(ScoreBand.VerdictKey(Verdict))
+    </MudChip>
+}
+
+@code {
+    [Parameter, EditorRequired] public MoatVerdict Verdict { get; set; }
+    [Parameter, EditorRequired] public string MethodVersion { get; set; } = VerdictMethod.V1;
+}

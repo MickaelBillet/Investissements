@@ -28,8 +28,8 @@
                 </tr>
             </thead>
             <tbody>
-                <tr data-row="score">
-                    <td style="color:#787774;">@L.Translate("Col_Score")</td>
+                <tr data-row="moat">
+                    <td style="color:#787774;">@L.Translate("Col_Moat")</td>
                     @foreach (var compared in Evaluations)
                     {
                         <td style="text-align:center;">
@@ -37,11 +37,46 @@
                         </td>
                     }
                 </tr>
+                <tr data-row="quality">
+                    <td style="color:#787774;">@L.Translate("Evaluation_Quality")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;">@ScoreBand.Display(compared.Evaluation.Quality)</td>
+                    }
+                </tr>
+                <tr data-row="price">
+                    <td style="color:#787774;">@L.Translate("Evaluation_PriceScore")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;">@ScoreBand.Display(compared.Evaluation.Price)</td>
+                    }
+                </tr>
+                <tr data-row="trend">
+                    <td style="color:#787774;">@L.Translate("Evaluation_Trend")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;">@ScoreBand.Display(compared.Evaluation.Trend)</td>
+                    }
+                </tr>
+                <tr data-row="score">
+                    <td style="color:#787774;">@L.Translate("Evaluation_VerdictScore")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;">@ScoreBand.Display(compared.Evaluation.VerdictScore)</td>
+                    }
+                </tr>
                 <tr data-row="verdict">
                     <td style="color:#787774;">@L.Translate("Col_Verdict")</td>
                     @foreach (var compared in Evaluations)
                     {
-                        <td style="text-align:center;">@L.Translate(ScoreBand.VerdictKey(compared.Evaluation.Verdict))</td>
+                        <td style="text-align:center;"><VerdictChip Verdict="@compared.Evaluation.Verdict" MethodVersion="@compared.Evaluation.MethodVersion" /></td>
+                    }
+                </tr>
+                <tr data-row="chartDate">
+                    <td style="color:#787774;">@L.Translate("Evaluation_ChartDate")</td>
+                    @foreach (var compared in Evaluations)
+                    {
+                        <td style="text-align:center;"><ChartDateLabel Date="@compared.Evaluation.ChartDate" /></td>
                     }
                 </tr>
                 <tr data-row="status">

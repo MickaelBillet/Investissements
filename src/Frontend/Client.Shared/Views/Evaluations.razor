@@ -38,6 +38,13 @@ else
                 <MudSelectItem T="MoatVerdict?" Value="@verdict">@L.Translate(ScoreBand.VerdictKey(verdict))</MudSelectItem>
             }
         </MudSelect>
+        <MudSelect T="string" @bind-Value="ViewModel.MethodFilter" Label="@L.Translate("Col_Method")"
+                   Dense="true" Clearable="true" Style="min-width:160px;">
+            @foreach (var method in VerdictMethod.Versions.Reverse())
+            {
+                <MudSelectItem T="string" Value="@method">@L.Translate(ScoreBand.MethodKey(method))</MudSelectItem>
+            }
+        </MudSelect>
         <MudSelect T="EvaluationStatus?" @bind-Value="ViewModel.StatusFilter" Label="@L.Translate("Col_Status")"
                    Dense="true" Clearable="true" Style="min-width:160px;">
             @foreach (var status in Enum.GetValues<EvaluationStatus>())
@@ -55,7 +62,7 @@ else
     </MudStack>
 
     <MudTable T="RankedEvaluation" Items="@ViewModel.Rows" Dense="true" Hover="true" Elevation="0"
-              OnRowClick="@OnRowClick" RowStyle="cursor:pointer;"
+              OnRowClick="@OnRowClick" RowStyleFunc="@RowStyle" HorizontalScrollbar="true"
               Style="border:1px solid #E9E9E7;border-radius:6px;">
         <HeaderContent>
             <MudTh Style="width:40px;" />
@@ -64,8 +71,13 @@ else
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Country")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Sector")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_CapSize")</MudTh>
-            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Score")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;" title="@L.Translate("Evaluation_MoatHint")">@L.Translate("Col_Moat")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;" title="@L.Translate("Evaluation_QualityHint")">@L.Translate("Col_Quality")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;" title="@L.Translate("Evaluation_PriceHint")">@L.Translate("Col_PriceScore")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;" title="@L.Translate("Evaluation_TrendHint")">@L.Translate("Col_Trend")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;" title="@L.Translate("Evaluation_VerdictScoreHint")">@L.Translate("Col_Score")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Verdict")</MudTh>
+            <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_ChartDate")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_EvaluationDate")</MudTh>
             <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_Status")</MudTh>
             <MudTh />
@@ -84,16 +96,20 @@ else
             <MudTd DataLabel="@L.Translate("Col_Country")">@context.Row.Country</MudTd>
             <MudTd DataLabel="@L.Translate("Col_Sector")">@SectorLabel.Translate(context.Row.Sector, L.Translate)</MudTd>
             <MudTd DataLabel="@L.Translate("Col_CapSize")">@L.Translate($"Evaluation_CapSize_{context.Row.CapSize}")</MudTd>
-            <MudTd DataLabel="@L.Translate("Col_Score")">
+            <MudTd DataLabel="@L.Translate("Col_Moat")">
                 <MoatScoreChip Score="@context.Row.Score" ScoreMax="@context.Row.ScoreMax"
                                PreviousScore="@context.Row.PreviousScore"
                                PreviousEvaluationDate="@context.Row.PreviousEvaluationDate"
                                OnClick="@(() => ViewModel.OpenPanelAsync(context.Row.Isin))" />
             </MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Quality")">@ScoreBand.Display(context.Row.Quality)</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_PriceScore")">@ScoreBand.Display(context.Row.Price)</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Trend")">@ScoreBand.Display(context.Row.Trend)</MudTd>
+            <MudTd DataLabel="@L.Translate("Col_Score")" Style="font-weight:600;">@ScoreBand.Display(context.Row.VerdictScore)</MudTd>
             <MudTd DataLabel="@L.Translate("Col_Verdict")">
-                <MudChip T="string" Size="MudBlazor.Size.Small" Variant="Variant.Outlined"
-                         Color="@ScoreBand.ColorFor(context.Row.Verdict)">@L.Translate(ScoreBand.VerdictKey(context.Row.Verdict))</MudChip>
+                <VerdictChip Verdict="@context.Row.Verdict" MethodVersion="@context.Row.MethodVersion" />
             </MudTd>
+            <MudTd DataLabel="@L.Translate("Col_ChartDate")"><ChartDateLabel Date="@context.Row.ChartDate" /></MudTd>
             <MudTd DataLabel="@L.Translate("Col_EvaluationDate")">@context.Row.EvaluationDate.ToString("dd/MM/yyyy")</MudTd>
             <MudTd DataLabel="@L.Translate("Col_Status")">@L.Translate(ScoreBand.StatusKey(context.Status))</MudTd>
             <MudTd Style="text-align:right;">
@@ -149,6 +165,9 @@ else
         ViewModel.DataChanged += OnDataChanged;
         await ViewModel.InitializeAsync();
     }
+
+    private static string RowStyle(RankedEvaluation item, int _) =>
+        VerdictMethod.IsLegacy(item.Row.MethodVersion) ? "cursor:pointer;opacity:0.65;" : "cursor:pointer;";
 
     private void OnRowClick(TableRowClickEventArgs<RankedEvaluation> args)
     {

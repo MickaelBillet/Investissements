@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using InvestissementsDashboard.Shared.Models;
+using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Models.Evaluations;
 
 namespace InvestissementsDashboard.Api.Mappers;
@@ -53,15 +54,22 @@ internal static class SheetMappers
     private const int ColEvDate           = 9;
     private const int ColEvScore          = 10;
     private const int ColEvScoreMax       = 11;
-    private const int ColEvVerdict        = 12;
-    private const int ColEvEntryPrice     = 13;
-    private const int ColEvCurrency       = 14;
-    private const int ColEvSummary        = 15;
-    private const int ColEvDetailsJson    = 16;
-    private const int ColEvIsArchived     = 17;
+    private const int ColEvEntryPrice     = 12;
+    private const int ColEvCurrency       = 13;
+    private const int ColEvSummary        = 14;
+    private const int ColEvDetailsJson    = 15;
+    private const int ColEvIsArchived     = 16;
     // The report has its own column: inside DetailsJson it would share the 50 000-character limit of one cell.
-    private const int ColEvReportMarkdown = 18;
-    private const int StockEvaluationColumnCount = 19;
+    private const int ColEvReportMarkdown = 17;
+    // No column for the verdict score: it is computed from these three on each read.
+    private const int ColEvQuality        = 18;
+    private const int ColEvPrice          = 19;
+    private const int ColEvTrend          = 20;
+    private const int ColEvTrendPhase     = 21;
+    private const int ColEvVerdict        = 22;
+    private const int ColEvChartDate      = 23;
+    private const int ColEvMethodVersion  = 24;
+    private const int StockEvaluationColumnCount = 25;
 
     private static readonly JsonSerializerOptions DetailsJsonOptions = new()
     {
@@ -182,6 +190,9 @@ internal static class SheetMappers
             return null;
 
         var currency = AsString(Cell(row, ColEvCurrency))?.Trim();
+        var quality  = AsIntOrNull(Cell(row, ColEvQuality));
+        var price    = AsIntOrNull(Cell(row, ColEvPrice));
+        var trend    = AsIntOrNull(Cell(row, ColEvTrend));
         return new StockEvaluation(
             EvaluationId  : AsString(Cell(row, ColEvId))?.Trim() ?? "",
             Isin          : GetStockEvaluationIsin(row),
@@ -199,8 +210,20 @@ internal static class SheetMappers
             EntryPrice    : AsDecimalOrNull(Cell(row, ColEvEntryPrice)),
             Currency      : string.IsNullOrEmpty(currency) ? null : currency,
             Summary       : AsString(Cell(row, ColEvSummary)) ?? "",
-            IsArchived    : IsStockEvaluationArchived(row));
+            IsArchived    : IsStockEvaluationArchived(row),
+            Quality       : quality,
+            Price         : price,
+            Trend         : trend,
+            TrendPhase    : AsIntOrNull(Cell(row, ColEvTrendPhase)),
+            VerdictScore  : quality is { } q && price is { } p && trend is { } t ? VerdictMethod.ComputeScore(q, p, t) : null,
+            ChartDate     : AsDateOrNull(Cell(row, ColEvChartDate)),
+            // Rows older than the column have no version.
+            MethodVersion : AsString(Cell(row, ColEvMethodVersion))?.Trim().ToLowerInvariant() is { Length: > 0 } version
+                ? version
+                : VerdictMethod.V1);
     }
+
+    private static int? AsIntOrNull(object? v) => AsDecimalOrNull(v) is { } value ? (int)value : null;
 
     public static string? GetStockEvaluationDetailsJson(IReadOnlyList<object> row)
         => AsString(Cell(row, ColEvDetailsJson)) is { Length: > 0 } json ? json : null;
@@ -215,7 +238,7 @@ internal static class SheetMappers
     public static string SerializeMoatDetails(MoatDetails details)
         => JsonSerializer.Serialize(details, DetailsJsonOptions);
 
-    /// <summary>The 19 cells (A–S) of a new row. Dates are written as <c>yyyy-MM-dd</c> text, empty values as "".</summary>
+    /// <summary>The 25 cells (A–Y) of a new row. Dates are written as <c>yyyy-MM-dd</c> text, empty values as "".</summary>
     public static IReadOnlyList<object> ToStockEvaluationRow(StockEvaluation evaluation)
     {
         var row = new object[StockEvaluationColumnCount];
@@ -238,6 +261,12 @@ internal static class SheetMappers
         row[ColEvDetailsJson]    = evaluation.Details is null ? "" : SerializeMoatDetails(evaluation.Details);
         row[ColEvIsArchived]     = evaluation.IsArchived;
         row[ColEvReportMarkdown] = evaluation.ReportMarkdown ?? "";
+        row[ColEvQuality]        = (object?)evaluation.Quality ?? "";
+        row[ColEvPrice]          = (object?)evaluation.Price ?? "";
+        row[ColEvTrend]          = (object?)evaluation.Trend ?? "";
+        row[ColEvTrendPhase]     = (object?)evaluation.TrendPhase ?? "";
+        row[ColEvChartDate]      = evaluation.ChartDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+        row[ColEvMethodVersion]  = evaluation.MethodVersion;
         return row;
     }
 

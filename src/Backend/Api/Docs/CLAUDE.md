@@ -81,7 +81,7 @@ src/Backend/Api/
 │   └── CompanyNameNormalizer.cs   # Clé de comparaison d'un nom de société (jointure évaluations ↔ watchlist)
 ├── Validation/
 │   ├── StockEvaluationInput.cs    # Arguments de save_stock_evaluation (tout nullable, enums en texte)
-│   ├── StockEvaluationValidator.cs # ISIN (Luhn), enums, bornes, 9 critères, 50 000 caractères par cellule
+│   ├── StockEvaluationValidator.cs # ISIN (Luhn), enums, bornes, 9 critères, verdict v2, 50 000 caractères par cellule
 │   └── StockEvaluationValidationException.cs
 ├── Properties/
 │   └── AssemblyInfo.cs
@@ -283,11 +283,12 @@ Sert l'outil `SearchWeb` de l'agent Contexte (application MAUI, voir `src/Agents
 
 Onglet `StockEvaluations` (colonnes : `CLAUDE.md` racine §6.3quater). Seul onglet que l'Api écrit (garde-fous : §5.2.3 racine et `src/Backend/GoogleSheets/Docs/CLAUDE.md` §3bis). Un seul service pour REST et MCP, pour que le classement suive partout les mêmes règles.
 
-- **Classement** (`GetRankingAsync`) : lignes non archivées groupées par ISIN. Pour chaque ISIN, on garde la dernière évaluation (date la plus récente, puis la ligne écrite en dernier à date égale) et le score de la précédente du même `Type`. `InPortfolio` : un actif de `Asset` porte cet ISIN et a `CurrentTotal > 0` (une ligne vendue à 0 ne compte pas). `InWatchlist` : jointure **par nom normalisé uniquement** (`CompanyNameNormalizer` : sans accents, minuscules, formes juridiques et ponctuation retirées), car la colonne ISIN de la watchlist n'est pas fiable. Tri : score, puis date, décroissants. Les filtres (`verdict`, `inPortfolio`, `inWatchlist`) ne servent qu'au MCP. `includeDetails` ajoute `MoatDetails`, mais jamais le rapport : des dizaines de rapports de 50 000 caractères satureraient le contexte de l'assistant.
+- **Classement** (`GetRankingAsync`) : lignes non archivées groupées par ISIN. Pour chaque ISIN, on garde la dernière évaluation (date la plus récente, puis la ligne écrite en dernier à date égale) et le score de la précédente du même `Type`. `InPortfolio` : un actif de `Asset` porte cet ISIN et a `CurrentTotal > 0` (une ligne vendue à 0 ne compte pas). `InWatchlist` : jointure **par nom normalisé uniquement** (`CompanyNameNormalizer` : sans accents, minuscules, formes juridiques et ponctuation retirées), car la colonne ISIN de la watchlist n'est pas fiable. Tri : `VerdictScore` (les lignes v1, qui n'en ont pas, en dernier), score moat, puis date, décroissants. Une action en phase 4 garde donc la place que lui donne son score, malgré son verdict `Avoid`. Les filtres (`verdict`, `methodVersion`, `inPortfolio`, `inWatchlist`) ne servent qu'au MCP. `includeDetails` ajoute `MoatDetails`, mais jamais le rapport : des dizaines de rapports de 50 000 caractères satureraient le contexte de l'assistant.
 - **Historique** (`GetHistoryAsync`) : toutes les lignes de l'ISIN, archivées comprises, de la plus récente à la plus ancienne, avec le détail et le rapport.
 - **Enregistrement** (`SaveAsync`) : `StockEvaluationValidator` vérifie tout et liste tous les problèmes à la fois. `EvaluationId` est un GUID ; la date par défaut est le jour courant (`TimeProvider`). La ligne est ajoutée (`AppendRowAsync`), puis les lignes archivées du même ISIN repassent à `FALSE`.
 - **Archivage** (`ArchiveAsync`) : `IsArchived = TRUE` sur toutes les lignes de l'ISIN, en un seul `UpdateCellsAsync`. Aucune suppression physique.
-- **Validation** : ISIN de 12 caractères (2 lettres pays, 9 alphanumériques, chiffre de contrôle Luhn, après mise en majuscules), `Type = Moat`, `ScoreMax = 90`, `0 ≤ Score ≤ ScoreMax`, les 9 critères présents, sans critère inconnu, notés de 0 à 10, enums comparés aux noms (ni nombre ni combinaison), date `yyyy-MM-dd` non future. Chaque cellule (`Summary`, `DetailsJson` sérialisé, `ReportMarkdown`) fait au plus 50 000 caractères. Le score n'est pas comparé à la somme des critères, ni le verdict au seuil de 64 : l'analyse reste maîtresse de sa conclusion.
+- **Validation** : ISIN de 12 caractères (2 lettres pays, 9 alphanumériques, chiffre de contrôle Luhn, après mise en majuscules), `Type = Moat`, `ScoreMax = 90`, `0 ≤ Score ≤ ScoreMax`, les 9 critères présents, sans critère inconnu, notés de 0 à 10, enums comparés aux noms (ni nombre ni combinaison), date `yyyy-MM-dd` non future. Chaque cellule (`Summary`, `DetailsJson` sérialisé, `ReportMarkdown`) fait au plus 50 000 caractères. Le score moat n'est pas comparé à la somme des critères.
+- **Validation du verdict (v2)** : règles dans `VerdictMethod` (`Shared`). `methodVersion` = `v2`, verdict parmi les quatre de la v2, `quality`, `trend` et `verdictScore` de 0 à 100, `price` parmi 100, 80, 60, 40, 20, 0, `trendPhase` de 1 à 4, `chartDate` obligatoire et non future. `quality` est comparé au score moat ramené sur 100, `verdictScore` à la formule (±1 dans les deux cas, le client pouvant arrondir autrement), et `verdict` à celui que donnent le score **recalculé** et la phase : le Sheet ne stocke pas ce score, que chaque lecture recalcule, et un verdict fondé sur un arrondi différent contredirait le score affiché. Un contrôle croisé ne s'exécute que si ses propres entrées sont valides : une valeur fausse n'est signalée qu'une fois. Une évaluation v1 ne peut plus être enregistrée, mais ses lignes se lisent toujours (`MethodVersion` vide = `v1`).
 - **Lignes illisibles** : une ligne modifiée à la main (date, score ou enum illisible) est ignorée et journalisée ; un `DetailsJson` invalide donne `Details = null` sans masquer l'évaluation.
 - **Cache** : lignes brutes, single-flight, 5 min, vidé après chaque écriture. Avant d'écrire, l'Api relit toujours le Sheet sans cache, pour que les numéros de ligne correspondent à l'état réel. Même limite multi-instance que §8.
 
@@ -300,7 +301,7 @@ xUnit + Moq, 298 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
 - `Mcp/` — `McpHandlerTests`
 - `Middleware/` — `DashboardAuthMiddleware`
 - `Services/` — `AgentConfigService`, `AssetsService`, `BondScheduleService`, `GeographyService`, `PortfolioMetricsService`, `SectorService`, `SnapshotService`, `StockEvaluationService`, `SyncService`, `WatchlistService`, `WebSearchService`
-- `Utils/` — `CompanyNameNormalizer` ; `Validation/` — `StockEvaluationValidator`
+- `Utils/` — `CompanyNameNormalizer` ; `Validation/` — `StockEvaluationValidator`, `VerdictMethod`
 
 Commande : `dotnet test "tests/Api.Tests/InvestissementsDashboard.Api.Tests.csproj"` (seule suite exécutée par la CI).
 

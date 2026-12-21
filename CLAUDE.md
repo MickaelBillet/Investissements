@@ -245,7 +245,7 @@ Lue par `AssetsService` (Api) et exposée par `GET /api/assets/types/reference`.
 
 ### 6.3quater Onglet `StockEvaluations` (DEST_ID)
 
-Une ligne par évaluation d'action (historique conservé : une nouvelle évaluation ajoute une ligne, sans jamais remplacer la précédente). Écrit **uniquement par l'Api** (outil MCP `save_stock_evaluation`, archivage par `DELETE /api/evaluations/{isin}`), jamais par Apps Script. Ligne 1 = en-tête, à créer à la main avec les 19 colonnes ci-dessous. Colonnes (index 0-based) :
+Une ligne par évaluation d'action (historique conservé : une nouvelle évaluation ajoute une ligne, sans jamais remplacer la précédente). Écrit **uniquement par l'Api** (outil MCP `save_stock_evaluation`, archivage par `DELETE /api/evaluations/{isin}`), jamais par Apps Script. Ligne 1 = en-tête, à créer à la main avec les 25 colonnes ci-dessous. Colonnes (index 0-based) :
 
 | Index | Colonne | Nom | Description |
 |---|---|---|---|
@@ -261,13 +261,21 @@ Une ligne par évaluation d'action (historique conservé : une nouvelle évaluat
 | 9 | J | `EvaluationDate` | Texte `yyyy-MM-dd` (date du jour par défaut, ou date d'origine d'une analyse ancienne) |
 | 10 | K | `Score` | Entier, 0 à `ScoreMax` |
 | 11 | L | `ScoreMax` | 90 pour la grille moat (9 critères sur 10) |
-| 12 | M | `Verdict` | `Go` (score d'au moins 64, vérifié à l'enregistrement) / `ConditionalGo` (attendre un prix ou un catalyseur) / `Neutral` (qualité sans catalyseur) / `NoGo` |
-| 13 | N | `EntryPrice` | Prix d'entrée, peut être vide |
-| 14 | O | `Currency` | Devise des prix, peut être vide |
-| 15 | P | `Summary` | Synthèse de 2-3 lignes |
-| 16 | Q | `DetailsJson` | JSON : 9 critères (`score`, `comment`, `partialData`), `decorrelation`, `valuation`, `catalysts`, `counterThesis` |
-| 17 | R | `IsArchived` | Booléen : `TRUE` retire l'action du classement (aucune suppression physique) |
-| 18 | S | `ReportMarkdown` | Rapport complet en markdown |
+| 12 | M | `EntryPrice` | Prix d'entrée, peut être vide |
+| 13 | N | `Currency` | Devise des prix, peut être vide |
+| 14 | O | `Summary` | Synthèse de 2-3 lignes |
+| 15 | P | `DetailsJson` | JSON : 9 critères (`score`, `comment`, `partialData`), `decorrelation`, `valuation`, `catalysts`, `counterThesis` |
+| 16 | Q | `IsArchived` | Booléen : `TRUE` retire l'action du classement (aucune suppression physique) |
+| 17 | R | `ReportMarkdown` | Rapport complet en markdown |
+| 18 | S | `Quality` | Q, 0 à 100 : `Score` / 90 ramené sur 100. Vide en v1, comme les trois colonnes suivantes et `ChartDate` |
+| 19 | T | `Price` | P : note de l'écart entre le cours et le prix d'entrée (100, 80, 60, 40, 20 ou 0), pas un montant |
+| 20 | U | `Trend` | T, 0 à 100 : tendance Weinstein |
+| 21 | V | `TrendPhase` | Phase Weinstein lue sur le graphique, 1 à 4 |
+| 22 | W | `Verdict` | v2 : `BuyAdvised` / `BuyPossible` / `Watch` / `Avoid`, déduit du score sur 100 et de `TrendPhase` (voir plus bas). v1, en lecture seule : `Go` / `ConditionalGo` / `Neutral` / `NoGo` |
+| 23 | X | `ChartDate` | Texte `yyyy-MM-dd` : date de la capture graphique |
+| 24 | Y | `MethodVersion` | `v2` pour toute nouvelle évaluation ; `v1` ou vide pour les lignes antérieures |
+
+**Méthode v2 (décision du 2026-12-21)** : le verdict ne vient plus du seul score moat, mais d'un score sur 100, `verdictScore` = arrondi(0,35 × Q + 0,35 × P + 0,30 × T) : `BuyAdvised` à partir de 75, `BuyPossible` à partir de 60, `Watch` à partir de 45, `Avoid` en dessous, et toujours `Avoid` en phase 4 (veto). Le score moat sur 90 et ses 9 critères sont inchangés. Règles et seuils : `VerdictMethod` (`src/Common/Shared/Constants/`), seule source pour l'Api, le schéma MCP et le dashboard. Ce score n'a pas de colonne : l'Api le recalcule à chaque lecture. Elle lit les colonnes par position : ne pas les déplacer sans adapter `SheetMappers`. Elle refuse toute incohérence entre `Score`, `Quality`, le score envoyé et `Verdict`, et n'enregistre plus de ligne v1. Les lignes v1 restent telles quelles. La plage lue s'arrête à la colonne Z : au-delà, une colonne demanderait de l'élargir dans `GoogleSheetsClient.GetRangeAsync`.
 
 Le rapport a sa propre colonne, au lieu de figurer dans `DetailsJson` comme le prévoyait la spécification initiale : une cellule Google Sheets contient au plus 50 000 caractères, et la limite s'appliquerait sinon au rapport et aux critères réunis. Chaque cellule est limitée à 50 000 caractères par la validation de l'Api. L'état « détenue / en watchlist » n'est jamais stocké : l'Api le calcule à chaque lecture (`Asset` par ISIN, `Watchlist` par nom normalisé). Une ligne modifiée à la main dans un état illisible (date, score, valeur d'enum) est ignorée et journalisée.
 

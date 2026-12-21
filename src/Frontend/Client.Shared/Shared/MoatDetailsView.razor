@@ -5,12 +5,29 @@
 <MudStack Spacing="2">
     <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
         <MoatScoreChip Score="@Evaluation.Score" ScoreMax="@Evaluation.ScoreMax" />
-        <MudChip T="string" Size="MudBlazor.Size.Small" Variant="Variant.Outlined"
-                 Color="@ScoreBand.ColorFor(Evaluation.Verdict)">@L.Translate(ScoreBand.VerdictKey(Evaluation.Verdict))</MudChip>
+        <VerdictChip Verdict="@Evaluation.Verdict" MethodVersion="@Evaluation.MethodVersion" />
         <MudText Typo="Typo.body2" Style="color:#787774;">
             @string.Format(L.Translate("Evaluation_EvaluatedOn"), Evaluation.EvaluationDate.ToString("dd/MM/yyyy"))
         </MudText>
     </MudStack>
+    @if (!VerdictMethod.IsLegacy(Evaluation.MethodVersion))
+    {
+        <MudSimpleTable Dense="true" Elevation="0" Class="verdict-components" Style="border:1px solid #E9E9E7;">
+            <tbody>
+                @ComponentRow("Evaluation_Quality", ScoreBand.Display(Evaluation.Quality))
+                @ComponentRow("Evaluation_PriceScore", ScoreBand.Display(Evaluation.Price))
+                @ComponentRow("Evaluation_Trend", TrendText)
+                <tr>
+                    <td style="color:#787774;">@L.Translate("Evaluation_VerdictScore")</td>
+                    <td style="text-align:right;font-weight:600;">@ScoreBand.Display(Evaluation.VerdictScore)</td>
+                </tr>
+                <tr>
+                    <td style="color:#787774;">@L.Translate("Evaluation_ChartDate")</td>
+                    <td style="text-align:right;"><ChartDateLabel Date="@Evaluation.ChartDate" /></td>
+                </tr>
+            </tbody>
+        </MudSimpleTable>
+    }
     <MudText Typo="Typo.body1">@Evaluation.Summary</MudText>
 
     <MudTabs Elevation="0" Rounded="true">
@@ -87,6 +104,18 @@
 
     private string? WithCurrency(decimal? value) =>
         value is { } v ? $"{v:0.##} {Evaluation.Currency}".TrimEnd() : null;
+
+    private string TrendText => Evaluation.TrendPhase is >= VerdictMethod.FirstTrendPhase and <= VerdictMethod.LastTrendPhase
+        ? $"{ScoreBand.Display(Evaluation.Trend)} · {L.Translate($"Evaluation_TrendPhase_{Evaluation.TrendPhase}")}"
+        : ScoreBand.Display(Evaluation.Trend);
+
+    private RenderFragment ComponentRow(string labelKey, string value) => __builder =>
+    {
+        <tr>
+            <td style="color:#787774;">@L.Translate(labelKey)</td>
+            <td style="text-align:right;">@value</td>
+        </tr>
+    };
 
     // A value the analysis did not provide is skipped rather than shown as a dash.
     private RenderFragment ValuationRow(string labelKey, string? value) => __builder =>

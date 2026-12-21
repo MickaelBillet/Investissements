@@ -278,5 +278,34 @@
   <data name="Evaluation_Envelope_PEA" xml:space="preserve"><value>PEA</value></data>
   <data name="Evaluation_Envelope_CTO" xml:space="preserve"><value>CTO</value></data>
   <data name="Evaluation_Envelope_LifeInsurance" xml:space="preserve"><value>Assurance vie</value></data>
+  <data name="Evaluation_Verdict_BuyAdvised" xml:space="preserve"><value>Achat conseillé</value></data>
+  <data name="Evaluation_Verdict_BuyPossible" xml:space="preserve"><value>Achat possible</value></data>
+  <data name="Evaluation_Verdict_Watch" xml:space="preserve"><value>Surveiller</value></data>
+  <data name="Evaluation_Verdict_Avoid" xml:space="preserve"><value>À fuir pour le moment</value></data>
+  <data name="Col_Moat" xml:space="preserve"><value>Moat</value></data>
+  <data name="Col_Quality" xml:space="preserve"><value>Q</value></data>
+  <data name="Col_PriceScore" xml:space="preserve"><value>P</value></data>
+  <data name="Col_Trend" xml:space="preserve"><value>T</value></data>
+  <data name="Col_ChartDate" xml:space="preserve"><value>Graphique</value></data>
+  <data name="Col_Method" xml:space="preserve"><value>Méthode</value></data>
+  <data name="Evaluation_Method_v1" xml:space="preserve"><value>v1 (ancienne)</value></data>
+  <data name="Evaluation_Method_v2" xml:space="preserve"><value>v2 (score sur 100)</value></data>
+  <data name="Evaluation_LegacyMethod" xml:space="preserve"><value>Ancienne méthode : verdict tiré du seul score moat, sans prix ni tendance.</value></data>
+  <data name="Evaluation_MoatHint" xml:space="preserve"><value>Score de la grille moat, sur 90</value></data>
+  <data name="Evaluation_QualityHint" xml:space="preserve"><value>Qualité : score moat ramené sur 100</value></data>
+  <data name="Evaluation_PriceHint" xml:space="preserve"><value>Prix : écart entre le cours et le prix d'entrée, sur 100</value></data>
+  <data name="Evaluation_TrendHint" xml:space="preserve"><value>Tendance Weinstein, sur 100</value></data>
+  <data name="Evaluation_VerdictScoreHint" xml:space="preserve"><value>35 % qualité + 35 % prix + 30 % tendance</value></data>
+  <data name="Evaluation_Quality" xml:space="preserve"><value>Qualité (Q)</value></data>
+  <data name="Evaluation_PriceScore" xml:space="preserve"><value>Prix (P)</value></data>
+  <data name="Evaluation_Trend" xml:space="preserve"><value>Tendance (T)</value></data>
+  <data name="Evaluation_VerdictScore" xml:space="preserve"><value>Score sur 100</value></data>
+  <data name="Evaluation_ChartDate" xml:space="preserve"><value>Date du graphique</value></data>
+  <data name="Evaluation_TrendPhase_1" xml:space="preserve"><value>phase 1 (base)</value></data>
+  <data name="Evaluation_TrendPhase_2" xml:space="preserve"><value>phase 2 (hausse)</value></data>
+  <data name="Evaluation_TrendPhase_3" xml:space="preserve"><value>phase 3 (sommet)</value></data>
+  <data name="Evaluation_TrendPhase_4" xml:space="preserve"><value>phase 4 (baisse)</value></data>
+  <data name="Evaluation_ChartStale" xml:space="preserve"><value>périmé</value></data>
+  <data name="Evaluation_ChartStaleHint" xml:space="preserve"><value>Le graphique date de plus de {0} jours : la tendance est à relire.</value></data>
 
 </root>

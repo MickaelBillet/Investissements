@@ -27,7 +27,4 @@ public static class MoatCriteria
 
     /// <summary>Highest total score: nine criteria scored out of ten.</summary>
     public const int ScoreMax = 90;
-
-    /// <summary>Lowest total score that gives a GO verdict.</summary>
-    public const int GoThreshold = 64;
 }

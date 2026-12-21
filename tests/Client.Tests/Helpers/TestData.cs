@@ -95,6 +95,34 @@ internal static class TestData
             date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, null, null, "Synthèse.",
             previousScore, previousDate, inPortfolio, inWatchlist);
 
+    // TimeProvider.System would make the age of a chart depend on the day the tests run.
+    private sealed class FixedTimeProvider : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    }
+
+    /// <summary>Clock stopped on 2026-12-21.</summary>
+    public static void AddFixedTime(this IServiceCollection services) => services.AddSingleton<TimeProvider>(new FixedTimeProvider());
+
+    /// <summary>The same row scored with the v2 method: Q 80, P 60, T 55 in phase 2.</summary>
+    public static EvaluationRankingRow AsV2(this EvaluationRankingRow row, int verdictScore = 66,
+        MoatVerdict verdict = MoatVerdict.BuyPossible, DateOnly? chartDate = null) =>
+        row with
+        {
+            Quality = 80, Price = 60, Trend = 55, TrendPhase = 2, VerdictScore = verdictScore, Verdict = verdict,
+            ChartDate = chartDate ?? new DateOnly(2026, 12, 15), MethodVersion = VerdictMethod.V2
+        };
+
+    /// <summary>The same evaluation scored with the v2 method: Q 80, P 60, T 55 in phase 2.</summary>
+    public static StockEvaluation AsV2(this StockEvaluation evaluation, int verdictScore = 66,
+        MoatVerdict verdict = MoatVerdict.BuyPossible, DateOnly? chartDate = null) =>
+        evaluation with
+        {
+            Quality = 80, Price = 60, Trend = 55, TrendPhase = 2, VerdictScore = verdictScore, Verdict = verdict,
+            ChartDate = chartDate ?? new DateOnly(2026, 12, 15), MethodVersion = VerdictMethod.V2
+        };
+
     public static MoatDetails MoatDetails(int criterionScore = 7, bool partialData = false) =>
         new(MoatCriteria.Keys.ToDictionary(k => k, k => new MoatCriterion(criterionScore, $"Commentaire {k}", partialData)),
             "Faible corrélation.", new MoatValuation(42.5m, 15m, 9m, 38m),

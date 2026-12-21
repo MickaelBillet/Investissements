@@ -52,7 +52,8 @@ else
                     <thead>
                         <tr>
                             <th>@L.Translate("Col_EvaluationDate")</th>
-                            <th>@L.Translate("Col_Score")</th>
+                            <th title="@L.Translate("Evaluation_MoatHint")">@L.Translate("Col_Moat")</th>
+                            <th title="@L.Translate("Evaluation_VerdictScoreHint")">@L.Translate("Col_Score")</th>
                             <th>@L.Translate("Col_Verdict")</th>
                         </tr>
                     </thead>
@@ -69,7 +70,8 @@ else
                                     }
                                 </td>
                                 <td>@evaluation.Score/@evaluation.ScoreMax</td>
-                                <td>@L.Translate(ScoreBand.VerdictKey(evaluation.Verdict))</td>
+                                <td>@ScoreBand.Display(evaluation.VerdictScore)</td>
+                                <td><VerdictChip Verdict="@evaluation.Verdict" MethodVersion="@evaluation.MethodVersion" /></td>
                             </tr>
                         }
                     </tbody>
