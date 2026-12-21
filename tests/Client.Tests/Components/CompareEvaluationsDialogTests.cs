@@ -16,6 +16,7 @@ public class CompareEvaluationsDialogTests : BunitContext, IAsyncLifetime
     {
         Services.AddMudServices(opt => opt.PopoverOptions.CheckForPopoverProvider = false);
         Services.AddLocalizationMock();
+        Services.AddFixedTime();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -47,12 +48,29 @@ public class CompareEvaluationsDialogTests : BunitContext, IAsyncLifetime
 
         var headers = provider.FindAll(".compare-table thead th").Select(h => h.TextContent.Trim()).ToList();
         Assert.Equal(["", "Alpha Industries", "Beta Services"], headers);
-        Assert.Contains("72/90", provider.Find("tr[data-row='score']").TextContent);
+        Assert.Contains("72/90", provider.Find("tr[data-row='moat']").TextContent);
         Assert.Contains("Watchlist", provider.Find("tr[data-row='status']").TextContent);
         foreach (var key in MoatCriteria.Keys)
             Assert.NotNull(provider.Find($"tr[data-row='{key}']"));
         var roe = provider.FindAll($"tr[data-row='{MoatCriteria.Roe15}'] td").Select(td => td.TextContent.Trim()).ToList();
         Assert.Equal(["8", "6"], roe.Skip(1));
+    }
+
+    [Fact]
+    public async Task CompareEvaluationsDialog_V2AndV1_ShowsComponentsAndDashes()
+    {
+        var alpha = Compared("XX0000000001", "Alpha Industries", 72, 8, EvaluationStatus.None);
+        var provider = await OpenAsync(
+            alpha with { Evaluation = alpha.Evaluation.AsV2() },
+            Compared("XX0000000002", "Beta Services", 55, 6, EvaluationStatus.None));
+
+        string[] Cells(string row) => provider.FindAll($"tr[data-row='{row}'] td").Skip(1).Select(td => td.TextContent.Trim()).ToArray();
+
+        Assert.Equal(["80", "—"], Cells("quality"));
+        Assert.Equal(["60", "—"], Cells("price"));
+        Assert.Equal(["55", "—"], Cells("trend"));
+        Assert.Equal(["66", "—"], Cells("score"));
+        Assert.Equal(["15/12/2026", "—"], Cells("chartDate"));
     }
 
     [Fact]

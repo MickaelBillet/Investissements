@@ -27,8 +27,11 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
     public MoatVerdict?      VerdictFilter  { get; set; }
     public EvaluationStatus? StatusFilter   { get; set; }
     public string?           CountryFilter  { get; set; }
+    /// <summary><see cref="VerdictMethod.V1"/> or <see cref="VerdictMethod.V2"/>.</summary>
+    public string?           MethodFilter   { get; set; }
 
-    public bool HasFilter => VerdictFilter is not null || StatusFilter is not null || CountryFilter is not null;
+    public bool HasFilter => VerdictFilter is not null || StatusFilter is not null || CountryFilter is not null
+        || MethodFilter is not null;
 
     public int TotalCount => _ranking.Count;
 
@@ -42,6 +45,7 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
     public IReadOnlyList<RankedEvaluation> Rows =>
         _ranking.Where(r =>
                 (VerdictFilter is null || r.Row.Verdict == VerdictFilter) &&
+                (MethodFilter is null || r.Row.MethodVersion == MethodFilter) &&
                 (StatusFilter is null || r.Status == StatusFilter) &&
                 (CountryFilter is null || string.Equals(r.Row.Country, CountryFilter, StringComparison.OrdinalIgnoreCase)))
             .ToList();
@@ -164,6 +168,7 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
         VerdictFilter = null;
         StatusFilter = null;
         CountryFilter = null;
+        MethodFilter = null;
     }
 
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -219,7 +224,9 @@ public class EvaluationsViewModel(IEvaluationService evaluationService, ILocaliz
     private void Apply(IReadOnlyList<EvaluationRankingRow> rows)
     {
         _ranking = rows
-            .OrderByDescending(r => r.Score)
+            // Same order as the Api: a v1 row has no verdict score and sorts after the v2 ones.
+            .OrderByDescending(r => r.VerdictScore)
+            .ThenByDescending(r => r.Score)
             .ThenByDescending(r => r.EvaluationDate)
             .Select((r, i) => new RankedEvaluation(i + 1, r, ScoreBand.StatusOf(r)))
             .ToList();

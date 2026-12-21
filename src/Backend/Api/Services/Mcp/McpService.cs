@@ -3,6 +3,7 @@ using InvestissementsDashboard.Api.Mcp;
 using InvestissementsDashboard.Api.Validation;
 using InvestissementsDashboard.GoogleSheets;
 using InvestissementsDashboard.Shared.Mcp;
+using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Models.Evaluations;
 using Microsoft.Extensions.Logging;
 
@@ -118,7 +119,8 @@ internal sealed class McpService : IMcpService
                         new EvaluationRankingFilter(
                             Verdict    : GetOptionalVerdict(arguments),
                             InPortfolio: GetOptionalBool(arguments, "inPortfolio"),
-                            InWatchlist: GetOptionalBool(arguments, "inWatchlist")),
+                            InWatchlist: GetOptionalBool(arguments, "inWatchlist"),
+                            MethodVersion: GetOptionalMethodVersion(arguments)),
                         includeDetails: GetOptionalBool(arguments, "includeDetails") ?? false,
                         ct)),
 
@@ -179,7 +181,14 @@ internal sealed class McpService : IMcpService
                 saved.EvaluationDate,
                 saved.Score,
                 saved.ScoreMax,
-                saved.Verdict
+                saved.Quality,
+                saved.Price,
+                saved.Trend,
+                saved.TrendPhase,
+                saved.VerdictScore,
+                saved.Verdict,
+                saved.ChartDate,
+                saved.MethodVersion
             }))]);
         }
         catch (StockEvaluationValidationException ex)
@@ -201,6 +210,15 @@ internal sealed class McpService : IMcpService
         return name is not null
             ? Enum.Parse<MoatVerdict>(name)
             : throw new ArgumentException($"Invalid argument 'verdict': expected {string.Join(" or ", Enum.GetNames<MoatVerdict>())}.");
+    }
+
+    private static string? GetOptionalMethodVersion(JsonElement? args)
+    {
+        if (args is not { } el || !el.TryGetProperty("methodVersion", out var prop) || prop.ValueKind == JsonValueKind.Null)
+            return null;
+        var value = prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;
+        return VerdictMethod.Versions.FirstOrDefault(v => string.Equals(v, value, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"Invalid argument 'methodVersion': expected {string.Join(" or ", VerdictMethod.Versions)}.");
     }
 
     private static bool? GetOptionalBool(JsonElement? args, string key)

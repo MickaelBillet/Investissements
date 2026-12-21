@@ -79,12 +79,22 @@ internal sealed class StockEvaluationService : IStockEvaluationService
                     PreviousEvaluationDate: previous?.Evaluation.EvaluationDate,
                     InPortfolio           : heldIsins.Contains(e.Isin),
                     InWatchlist           : watchedNames.Contains(CompanyNameNormalizer.Normalize(e.Name)),
-                    Details               : includeDetails ? ReadDetails(latest.Row) : null);
+                    Details               : includeDetails ? ReadDetails(latest.Row) : null,
+                    Quality               : e.Quality,
+                    Price                 : e.Price,
+                    Trend                 : e.Trend,
+                    TrendPhase            : e.TrendPhase,
+                    VerdictScore          : e.VerdictScore,
+                    ChartDate             : e.ChartDate,
+                    MethodVersion         : e.MethodVersion);
             })
             .Where(r => filter?.Verdict is not { } verdict || r.Verdict == verdict)
             .Where(r => filter?.InPortfolio is not { } held || r.InPortfolio == held)
             .Where(r => filter?.InWatchlist is not { } watched || r.InWatchlist == watched)
-            .OrderByDescending(r => r.Score)
+            .Where(r => filter?.MethodVersion is not { } method || r.MethodVersion == method)
+            // A null sorts below any score: the v1 rows follow the v2 ones.
+            .OrderByDescending(r => r.VerdictScore)
+            .ThenByDescending(r => r.Score)
             .ThenByDescending(r => r.EvaluationDate)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();

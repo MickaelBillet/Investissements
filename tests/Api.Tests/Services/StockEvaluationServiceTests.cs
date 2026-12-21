@@ -21,7 +21,8 @@ public class StockEvaluationServiceTests
     private static readonly IReadOnlyList<object> Header =
     [
         "EvaluationId", "Isin", "Ticker", "Name", "Country", "Sector", "CapSize", "Envelope", "Type", "EvaluationDate",
-        "Score", "ScoreMax", "Verdict", "EntryPrice", "Currency", "Summary", "DetailsJson", "IsArchived", "ReportMarkdown"
+        "Score", "ScoreMax", "EntryPrice", "Currency", "Summary", "DetailsJson", "IsArchived", "ReportMarkdown",
+        "Quality", "Price", "Trend", "TrendPhase", "Verdict", "ChartDate", "MethodVersion"
     ];
 
     private const string DetailsJson =
@@ -52,7 +53,11 @@ public class StockEvaluationServiceTests
         string name = "Convatec Group plc", string verdict = "NoGo", object? archived = null,
         string detailsJson = "", string report = "", string type = "Moat", string id = "id", string envelope = "CTO")
         => [id, isin, "TCK", name, "Royaume-Uni", "Healthcare", "Large", envelope, type, date,
-            (long)score, 90L, verdict, 215.5, "GBX", "Résumé", detailsJson, archived ?? false, report];
+            (long)score, 90L, 215.5, "GBX", "Résumé", detailsJson, archived ?? false, report, "", "", "", "", verdict];
+
+    // The sheet API leaves out trailing empty cells: a v1 row stops at its verdict (23 cells).
+    private static IReadOnlyList<object> RowV2(string isin, string date, int score, int trend = 55, string verdict = "BuyPossible")
+        => [.. Row(isin, date, score).Take(18), 80L, 60L, (long)trend, 2L, verdict, "2026-12-10", "v2"];
 
     private void SheetContains(params IReadOnlyList<object>[] rows)
     {
@@ -138,6 +143,59 @@ public class StockEvaluationServiceTests
         var ranking = await CreateService().GetRankingAsync();
 
         Assert.Equal([Essilor, Porr, Convatec], ranking.Select(r => r.Isin));
+    }
+
+    [Fact]
+    public async Task GetRankingAsync_MixedMethods_SortsByVerdictScoreThenScoreWithV1Last()
+    {
+        const string apple = "US0378331005";
+        SheetContains(
+            Row(Convatec, "2026-12-14", 90),
+            RowV2(Porr, "2026-12-01", 60, trend: 43),
+            RowV2(Essilor, "2026-12-01", 70, trend: 43),
+            RowV2(apple, "2026-12-01", 50, trend: 100));
+
+        var ranking = await CreateService().GetRankingAsync();
+
+        Assert.Equal([apple, Essilor, Porr, Convatec], ranking.Select(r => r.Isin));
+    }
+
+    [Fact]
+    public async Task GetRankingAsync_V2Row_ReturnsItsFieldsAndTheComputedScore()
+    {
+        SheetContains(RowV2(Porr, "2026-12-12", 72));
+
+        var row = Assert.Single(await CreateService().GetRankingAsync());
+
+        Assert.Equal((80, 60, 55, 2, 66), (row.Quality, row.Price, row.Trend, row.TrendPhase, row.VerdictScore));
+        Assert.Equal(new DateOnly(2026, 12, 10), row.ChartDate);
+        Assert.Equal("v2", row.MethodVersion);
+        Assert.Equal(MoatVerdict.BuyPossible, row.Verdict);
+    }
+
+    [Fact]
+    public async Task GetRankingAsync_RowWithoutTheV2Values_IsReadAsV1()
+    {
+        SheetContains(Row(Convatec, "2026-12-12", 46));
+
+        var row = Assert.Single(await CreateService().GetRankingAsync());
+
+        Assert.Equal("v1", row.MethodVersion);
+        Assert.Null(row.VerdictScore);
+        Assert.Null(row.ChartDate);
+        Assert.Equal(MoatVerdict.NoGo, row.Verdict);
+    }
+
+    [Theory]
+    [InlineData("v1", Convatec)]
+    [InlineData("v2", Porr)]
+    public async Task GetRankingAsync_MethodFilter_KeepsThatMethod(string method, string expectedIsin)
+    {
+        SheetContains(Row(Convatec, "2026-12-12", 46), RowV2(Porr, "2026-12-12", 72));
+
+        var ranking = await CreateService().GetRankingAsync(new EvaluationRankingFilter(MethodVersion: method));
+
+        Assert.Equal(expectedIsin, Assert.Single(ranking).Isin);
     }
 
     [Fact]
@@ -286,7 +344,7 @@ public class StockEvaluationServiceTests
     // --- SaveAsync ---
 
     [Fact]
-    public async Task SaveAsync_ValidInput_AppendsNineteenCellsWithTodayAsDate()
+    public async Task SaveAsync_ValidInput_AppendsTwentyFiveCellsWithTodayAsDate()
     {
         SheetContains();
         IReadOnlyList<object>? appended = null;
@@ -297,7 +355,7 @@ public class StockEvaluationServiceTests
         var saved = await CreateService().SaveAsync(StockEvaluationValidatorTests.ValidInput());
 
         Assert.NotNull(appended);
-        Assert.Equal(19, appended!.Count);
+        Assert.Equal(25, appended!.Count);
         Assert.Equal(saved.EvaluationId, appended[0]);
         Assert.True(Guid.TryParse(saved.EvaluationId, out _));
         Assert.Equal(Convatec, appended[1]);
@@ -306,22 +364,12 @@ public class StockEvaluationServiceTests
         Assert.Equal("2026-12-14", appended[9]);
         Assert.Equal(46, appended[10]);
         Assert.Equal(90, appended[11]);
-        Assert.Equal("NoGo", appended[12]);
-        Assert.Contains("\"switchingCost\"", (string)appended[16]);
-        Assert.DoesNotContain("Rapport", (string)appended[16]);
-        Assert.Equal(false, appended[17]);
-        Assert.Equal("# Rapport", appended[18]);
-    }
-
-    [Fact]
-    public async Task SaveAsync_ConditionalGo_WritesTheVerdictName()
-    {
-        SheetContains();
-
-        await CreateService().SaveAsync(StockEvaluationValidatorTests.ValidInput(verdict: "ConditionalGo"));
-
-        _sheets.Verify(s => s.AppendRowAsync(
-            Sheet, It.Is<IReadOnlyList<object>>(row => Equals(row[12], "ConditionalGo")), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(215m, appended[12]);
+        Assert.Contains("\"switchingCost\"", (string)appended[15]);
+        Assert.DoesNotContain("Rapport", (string)appended[15]);
+        Assert.Equal(false, appended[16]);
+        Assert.Equal("# Rapport", appended[17]);
+        Assert.Equal([51, 40, 50, 2, "Watch", "2026-12-10", "v2"], appended.Skip(18));
     }
 
     [Fact]
@@ -339,8 +387,8 @@ public class StockEvaluationServiceTests
 
         await CreateService().SaveAsync(StockEvaluationValidatorTests.ValidInput());
 
-        // Header is row 1: the Convatec rows are rows 3 and 5; column R (index 17) is IsArchived.
-        Assert.Equal([new SheetCellUpdate(3, 17, false), new SheetCellUpdate(5, 17, false)], updates);
+        // Header is row 1: the Convatec rows are rows 3 and 5; column Q (index 16) is IsArchived.
+        Assert.Equal([new SheetCellUpdate(3, 16, false), new SheetCellUpdate(5, 16, false)], updates);
     }
 
     [Fact]
@@ -395,7 +443,7 @@ public class StockEvaluationServiceTests
         var found = await CreateService().ArchiveAsync(" gb00bd3vfw73");
 
         Assert.Equal(2, found);
-        Assert.Equal([new SheetCellUpdate(4, 17, true)], updates);
+        Assert.Equal([new SheetCellUpdate(4, 16, true)], updates);
     }
 
     [Fact]

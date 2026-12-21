@@ -22,7 +22,8 @@ Shared/
 │   └── Mcp/McpModels.cs        # JSON-RPC : JsonRpcRequest/Response/Error, McpInitializeResult, McpToolsListResult, McpToolDefinition (+ McpToolAnnotations), McpToolsCallResult (+ isError), McpContent, McpJsonOptions
 ├── Constants/
 │   ├── AssetClassNames.cs, AssetTypeNames.cs, SupportTypeNames.cs, SupportNames.cs
-│   └── MoatCriteria.cs         # les 9 clés de critères de la grille moat (ordre d'affichage), CriterionMax 10, ScoreMax 90, GoThreshold 64 — Api (validation) et Client
+│   ├── VerdictMethod.cs        # règles du verdict v2 : poids, seuils, veto phase 4, péremption du graphique — Api (validation, schéma MCP) et Client
+│   └── MoatCriteria.cs         # les 9 clés de critères de la grille moat (ordre d'affichage), CriterionMax 10, ScoreMax 90 — Api (validation) et Client
 └── GeographyParser.cs          # Parse("Zone1 : X% - Zone2 : Y%") → (Zone, Pct)
 ```
 

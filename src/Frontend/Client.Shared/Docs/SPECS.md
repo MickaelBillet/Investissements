@@ -223,24 +223,28 @@ Barre en haut de page : logo + titre, liens **Portefeuille** (`/`), **Suivi** (`
 
 ## 11. Évaluations d'actions (`/evaluations`)
 
-Les évaluations sont enregistrées par l'outil MCP `save_stock_evaluation` (grille moat : 9 critères notés sur 10, score sur 90) ; le dashboard les consulte et les archive, sans jamais en créer. Données : `GET /api/evaluations` (classement), `GET /api/evaluations/{isin}` (historique avec détail et rapport), `DELETE /api/evaluations/{isin}` (archivage) — voir `src/Backend/Api/Docs/SPECS.md`.
+Les évaluations sont enregistrées par l'outil MCP `save_stock_evaluation` (grille moat : 9 critères notés sur 10, score sur 90 ; verdict tiré d'un score sur 100, SRS_39) ; le dashboard les consulte et les archive, sans jamais en créer. Données : `GET /api/evaluations` (classement), `GET /api/evaluations/{isin}` (historique avec détail et rapport), `DELETE /api/evaluations/{isin}` (archivage) — voir `src/Backend/Api/Docs/SPECS.md`.
 
 ### 11.1 Classement
 
 | Colonne | Contenu |
 |---|---|
 | (case) | Sélection pour la comparaison (§11.4) — 3 au plus, les autres cases se grisent |
-| Rang | Position dans le classement complet (score puis date décroissants) ; un filtre ne renumérote pas |
+| Rang | Position dans le classement complet (score sur 100, puis moat, puis date, décroissants ; les évaluations v1 en dernier) ; un filtre ne renumérote pas |
 | Nom, Pays | Tels qu'enregistrés |
 | Secteur | Traduit avec les libellés des donuts sectoriels du dashboard (« Healthcare » → « Santé », « Consumer Staples » → « Conso. courante ») ; un secteur inconnu s'affiche tel qu'enregistré |
 | Capitalisation | Small / Mid / Large |
-| Score | Pastille `score/90` : vert ≥ 64, orange 50–63, rouge < 50 ; flèche ↑ ou ↓ si l'évaluation précédente avait un autre score, avec en infobulle « ancien → nouveau (évaluation du jj/mm/aaaa) ». Un clic ouvre le panneau (§11.2) |
-| Verdict | GO (vert), GO conditionnel (bleu), Neutre (gris), NO-GO (rouge) |
+| Moat | Pastille `score/90` : vert ≥ 64, orange 50–63, rouge < 50 ; flèche ↑ ou ↓ si l'évaluation précédente avait un autre score, avec en infobulle « ancien → nouveau (évaluation du jj/mm/aaaa) ». Un clic ouvre le panneau (§11.2) |
+| Q, P, T | Qualité, prix et tendance, sur 100 ; « — » en v1. L'en-tête porte une infobulle |
+| Score | Score sur 100 ; « — » en v1 |
+| Verdict | Achat conseillé (vert), Achat possible (bleu), Surveiller (orange), À fuir pour le moment (rouge), en pastille pleine. Verdicts v1 (GO, GO conditionnel, Neutre, NO-GO) : pastille grise à contour, suivie de « v1 » |
+| Graphique | Date de la capture graphique, avec la pastille « périmé » si elle a plus de 14 jours |
 | Date | Date de la dernière évaluation |
 | Statut | Portefeuille (prioritaire), Watchlist ou « — » |
 | (corbeille) | Retire l'action du classement après confirmation « Supprimer X du classement ? » ; l'historique reste dans le Sheet. Notification de succès ou d'erreur |
 
-- Filtres combinables, effaçables : verdict, statut, pays. La liste Pays ne propose que les pays présents dans le classement ; si la dernière action du pays filtré disparaît (archivage, synchronisation), le filtre est effacé. L'enveloppe n'est ni affichée ni filtrable dans le classement : elle figure sur la page de l'action (§11.3).
+- Une ligne v1 est estompée. Le tableau défile horizontalement si l'écran est trop étroit.
+- Filtres combinables, effaçables : verdict, méthode (v2, v1), statut, pays. La liste Pays ne propose que les pays présents dans le classement ; si la dernière action du pays filtré disparaît (archivage, synchronisation), le filtre est effacé. L'enveloppe n'est ni affichée ni filtrable dans le classement : elle figure sur la page de l'action (§11.3).
 - Un clic sur la ligne ouvre la page de l'action (§11.3).
 - Classement vide : « Aucune évaluation enregistrée. » ; aucun résultat filtré : « Aucune évaluation ne correspond aux filtres. »
 
@@ -250,16 +254,16 @@ S'ouvre à droite sans quitter le classement ; contenu chargé à l'ouverture (d
 
 ### 11.3 Page d'une action (`/evaluations/{isin}`)
 
-En-tête (nom ; ticker · ISIN · pays · secteur traduit comme au §11.1 · enveloppe (PEA, CTO ou Assurance vie) · taille), détail commun (§11.5) de la dernière évaluation, et historique de toutes ses évaluations (date, score, verdict), les évaluations archivées étant grisées. Une action retirée du classement reste consultable depuis un lien, avec un bandeau qui le signale. ISIN inconnu : « Aucune évaluation pour cette action. »
+En-tête (nom ; ticker · ISIN · pays · secteur traduit comme au §11.1 · enveloppe (PEA, CTO ou Assurance vie) · taille), détail commun (§11.5) de la dernière évaluation, et historique de toutes ses évaluations (date, score moat, score sur 100, verdict), les évaluations archivées étant grisées. Une action retirée du classement reste consultable depuis un lien, avec un bandeau qui le signale. ISIN inconnu : « Aucune évaluation pour cette action. »
 
 **Application Windows uniquement :** un panneau « Actualités » lance l'agent Actualités sur demande (nom et ISIN de l'action), avec progression et bouton Annuler ; la réponse est affichée mais jamais enregistrée. Elle est conservée pendant la session : en revenant sur l'action, elle réapparaît sans nouvelle recherche, jusqu'à la fermeture de l'application ; une nouvelle recherche la remplace, une recherche en erreur ou annulée la laisse en place pour la visite suivante. Quitter la page ou changer d'action pendant une recherche l'annule, et rien n'est conservé. Absent du site.
 
 ### 11.4 Comparaison
 
-Le bouton **Comparer (n/3)** est actif à partir de deux actions cochées. Il ouvre une boîte de dialogue avec un radar des 9 critères (une série par action, échelle fixe de 0 à 10) et un tableau : score, verdict, statut, puis une ligne par critère. Un critère absent compte 0. Si moins de deux actions ont une évaluation lisible, un message d'erreur remplace la boîte de dialogue.
+Le bouton **Comparer (n/3)** est actif à partir de deux actions cochées. Il ouvre une boîte de dialogue avec un radar des 9 critères (une série par action, échelle fixe de 0 à 10) et un tableau : score moat, qualité, prix, tendance, score sur 100, verdict, date du graphique, statut, puis une ligne par critère. Un critère absent compte 0. Si moins de deux actions ont une évaluation lisible, un message d'erreur remplace la boîte de dialogue.
 
 ### 11.5 Détail commun d'une évaluation
 
-Score, verdict, date, synthèse, puis deux onglets :
+Score moat, verdict, date, puis, en v2 seulement, un tableau (qualité, prix, tendance et phase Weinstein, score sur 100, date du graphique), synthèse et deux onglets :
 - **Analyse** : les 9 critères dans l'ordre de la grille (barre sur 10 colorée comme le score, justification, icône « Données partielles » le cas échéant), valorisation (cours, PER, VE/EBITDA, prix d'entrée ; une valeur absente n'est pas affichée), catalyseurs, contre-thèse, décorrélation avec le portefeuille.
 - **Rapport complet** : le rapport markdown (titres, listes, tableaux). Le HTML qu'il contient est affiché comme du texte, et seuls les liens web (`http`, `https`, `mailto`) et relatifs sont conservés. Onglet grisé s'il n'y a pas de rapport.

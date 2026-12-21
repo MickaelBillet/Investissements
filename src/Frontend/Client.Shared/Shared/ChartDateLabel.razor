@@ -1,0 +1,25 @@
+@inject ILocalizationService L
+@inject TimeProvider Time
+
+@if (Date is { } date)
+{
+    <span style="white-space:nowrap;">
+        @date.ToString("dd/MM/yyyy")
+        @if (VerdictMethod.IsChartStale(date, DateOnly.FromDateTime(Time.GetLocalNow().DateTime)))
+        {
+            <MudTooltip Text="@string.Format(L.Translate("Evaluation_ChartStaleHint"), VerdictMethod.ChartMaxAgeDays)">
+                <MudChip T="string" Size="MudBlazor.Size.Small" Variant="Variant.Outlined" Color="MudBlazor.Color.Warning" data-stale="true">
+                    @L.Translate("Evaluation_ChartStale")
+                </MudChip>
+            </MudTooltip>
+        }
+    </span>
+}
+else
+{
+    <text>—</text>
+}
+
+@code {
+    [Parameter, EditorRequired] public DateOnly? Date { get; set; }
+}

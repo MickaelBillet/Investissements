@@ -14,23 +14,29 @@ public class StockEvaluationValidatorTests
         int? score = 46,
         int? scoreMax = null,
         string? type = "Moat",
-        string? verdict = "NoGo",
         string? evaluationDate = null,
         Dictionary<string, MoatCriterionInput?>? criteria = null,
         string? report = "# Rapport",
         string? summary = "Bonne entreprise, trop chère.",
         string? envelope = "CTO")
-        => new(
+    {
+        // P, T and the phase are fixed; the rest follows from the moat score so that any score gives a valid input.
+        var quality      = VerdictMethod.ComputeQuality(Math.Clamp(score ?? 46, 0, MoatCriteria.ScoreMax));
+        var verdictScore = VerdictMethod.ComputeScore(quality, 40, 50);
+        return new(
             Isin: isin, Ticker: " CTEC ", Name: " Convatec Group plc ", Country: "Royaume-Uni", Sector: "Healthcare",
             CapSize: "large", Envelope: envelope, Type: type, EvaluationDate: evaluationDate,
-            Score: score, ScoreMax: scoreMax, Verdict: verdict, EntryPrice: 215m, Currency: "GBX", Summary: summary,
+            Score: score, ScoreMax: scoreMax, Verdict: VerdictMethod.ExpectedVerdict(verdictScore, 2).ToString(), EntryPrice: 215m, Currency: "GBX", Summary: summary,
             Details: new MoatDetailsInput(
                 Criteria: criteria ?? AllCriteria(5),
                 Decorrelation: "Faible corrélation",
                 Valuation: new MoatValuation(278m, 19m, 12m, 215m),
                 Catalysts: ["Lancement produit"],
                 CounterThesis: ["Concurrence"],
-                ReportMarkdown: report));
+                ReportMarkdown: report),
+            Quality: quality, Price: 40, Trend: 50, TrendPhase: 2, VerdictScore: verdictScore,
+            ChartDate: "2026-12-10", MethodVersion: "v2");
+    }
 
     internal static Dictionary<string, MoatCriterionInput?> AllCriteria(int score)
         => MoatCriteria.Keys.ToDictionary(k => k, _ => (MoatCriterionInput?)new MoatCriterionInput(score, "ok", false));
@@ -80,7 +86,7 @@ public class StockEvaluationValidatorTests
         Assert.Equal(CapSize.Large, evaluation.CapSize);
         Assert.Equal(Envelope.CTO, evaluation.Envelope);
         Assert.Equal(EvaluationType.Moat, evaluation.Type);
-        Assert.Equal(MoatVerdict.NoGo, evaluation.Verdict);
+        Assert.Equal(MoatVerdict.Watch, evaluation.Verdict);
         Assert.Equal(90, evaluation.ScoreMax);
         Assert.False(evaluation.IsArchived);
         Assert.Equal(9, evaluation.Details!.Criteria.Count);
@@ -106,32 +112,165 @@ public class StockEvaluationValidatorTests
     public void Validate_ScoreAtBounds_IsAccepted(int score)
         => Assert.Equal(score, StockEvaluationValidator.Validate(ValidInput(score: score), "id", Today).Score);
 
+    [Fact]
+    public void Validate_V2Fields_AreKept()
+    {
+        var evaluation = StockEvaluationValidator.Validate(ValidInput(), "id", Today);
+
+        Assert.Equal(51, evaluation.Quality);
+        Assert.Equal(40, evaluation.Price);
+        Assert.Equal(50, evaluation.Trend);
+        Assert.Equal(2, evaluation.TrendPhase);
+        Assert.Equal(47, evaluation.VerdictScore);
+        Assert.Equal(new DateOnly(2026, 12, 10), evaluation.ChartDate);
+        Assert.Equal("v2", evaluation.MethodVersion);
+    }
+
+    // Q = 80 for a moat score of 72/90, P = 60, T = 60: 28 + 21 + 18 = 67.
+    private static StockEvaluationInput Conclusion(int verdictScore = 67, string verdict = "BuyPossible", int phase = 2, int quality = 80, int trend = 60)
+        => ValidInput(score: 72) with
+        {
+            Quality = quality, Price = 60, Trend = trend, TrendPhase = phase, VerdictScore = verdictScore, Verdict = verdict
+        };
+
+    // The trend is chosen so that the formula gives the verdict score: 0.35 x 80 + 0.35 x P + 0.30 x T.
     [Theory]
-    [InlineData("Go", 64, MoatVerdict.Go)]
-    [InlineData("ConditionalGo", 63, MoatVerdict.ConditionalGo)]
-    [InlineData("ConditionalGo", 70, MoatVerdict.ConditionalGo)]
-    [InlineData("Neutral", 63, MoatVerdict.Neutral)]
-    [InlineData("neutral", 70, MoatVerdict.Neutral)]
-    [InlineData("NoGo", 63, MoatVerdict.NoGo)]
-    [InlineData("NoGo", 70, MoatVerdict.NoGo)]
-    public void Validate_VerdictAllowedForScore_IsAccepted(string verdict, int score, MoatVerdict expected)
-        => Assert.Equal(expected, StockEvaluationValidator.Validate(ValidInput(verdict: verdict, score: score), "id", Today).Verdict);
+    [InlineData(100, 40, 75, "BuyAdvised")]
+    [InlineData(100, 37, 74, "BuyPossible")]
+    [InlineData(60, 37, 60, "BuyPossible")]
+    [InlineData(60, 33, 59, "Watch")]
+    [InlineData(20, 33, 45, "Watch")]
+    [InlineData(20, 30, 44, "Avoid")]
+    [InlineData(20, 30, 44, "avoid")]
+    public void Validate_VerdictMatchingItsScore_IsAccepted(int price, int trend, int verdictScore, string verdict)
+    {
+        var input = Conclusion(verdictScore, verdict, trend: trend) with { Price = price };
+
+        Assert.Equal(verdict, StockEvaluationValidator.Validate(input, "id", Today).Verdict.ToString(), ignoreCase: true);
+    }
+
+    [Fact]
+    public void Validate_Phase4WithAHighScore_AcceptsAvoidOnly()
+    {
+        Assert.Equal(MoatVerdict.Avoid, StockEvaluationValidator.Validate(Conclusion(verdict: "Avoid", phase: 4), "id", Today).Verdict);
+        Assert.Contains("phase 4", Assert.Single(Refused(Conclusion(phase: 4)).Errors));
+    }
+
+    [Theory]
+    [InlineData(66)]
+    [InlineData(68)]
+    public void Validate_VerdictScoreOnePointOff_KeepsTheComputedOne(int verdictScore)
+        => Assert.Equal(67, StockEvaluationValidator.Validate(Conclusion(verdictScore), "id", Today).VerdictScore);
+
+    [Fact]
+    public void Validate_VerdictFollowingARoundingGap_IsRefused()
+    {
+        // The formula gives 74: 75 is within the tolerance, but the dashboard will show 74, which is not BuyAdvised.
+        var input = Conclusion(75, "BuyAdvised", trend: 37) with { Price = 100 };
+
+        Assert.Contains("« BuyPossible » attendu", Assert.Single(Refused(input).Errors));
+    }
+
+    [Theory]
+    [InlineData(79, 67)]
+    [InlineData(81, 67)]
+    public void Validate_QualityOnePointOff_IsAccepted(int quality, int verdictScore)
+        => Assert.Equal(quality, StockEvaluationValidator.Validate(Conclusion(verdictScore, quality: quality), "id", Today).Quality);
 
     // --- Refusals ---
 
-    [Fact]
-    public void Validate_GoBelowThreshold_IsRefused()
-        => Assert.Contains("au moins 64", Assert.Single(Refused(ValidInput(verdict: "Go", score: 63)).Errors));
+    [Theory]
+    [InlineData(65)]
+    [InlineData(69)]
+    public void Validate_VerdictScoreTwoPointsOff_IsRefusedGivingTheExpectedValue(int verdictScore)
+        => Assert.Contains("attendu 67", Assert.Single(Refused(Conclusion(verdictScore)).Errors));
+
+    [Theory]
+    [InlineData(78, 66)]
+    [InlineData(82, 68)]
+    public void Validate_QualityTwoPointsOff_IsRefusedGivingTheExpectedValue(int quality, int verdictScore)
+        => Assert.Contains("attendu 80", Assert.Single(Refused(Conclusion(verdictScore, quality: quality)).Errors));
+
+    [Theory]
+    [InlineData("BuyAdvised")]
+    [InlineData("Watch")]
+    [InlineData("Avoid")]
+    public void Validate_VerdictNotMatchingItsScore_IsRefusedNamingTheExpectedOne(string verdict)
+        => Assert.Contains("« BuyPossible » attendu", Assert.Single(Refused(Conclusion(verdict: verdict)).Errors));
+
+    [Theory]
+    [InlineData("Go")]
+    [InlineData("ConditionalGo")]
+    [InlineData("Neutral")]
+    [InlineData("NoGo")]
+    [InlineData("Maybe")]
+    [InlineData(null)]
+    public void Validate_VerdictOutsideV2_ReportsOnlyTheVerdict(string? verdict)
+        => Assert.Contains("« verdict »", Assert.Single(Refused(ValidInput() with { Verdict = verdict }).Errors));
+
+    [Theory]
+    [InlineData(50)]
+    [InlineData(-20)]
+    [InlineData(120)]
+    [InlineData(null)]
+    public void Validate_PriceOutsideTheSteps_ReportsOnlyThePrice(int? price)
+        => Assert.Contains("« price »", Assert.Single(Refused(Conclusion() with { Price = price }).Errors));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(null)]
+    public void Validate_UnknownTrendPhase_ReportsOnlyThePhase(int? phase)
+        => Assert.Contains("« trendPhase »", Assert.Single(Refused(Conclusion() with { TrendPhase = phase }).Errors));
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    [InlineData(null)]
+    public void Validate_ComponentOutOfBounds_ReportsEachOnce(int? value)
+    {
+        Assert.Contains("« quality »", Assert.Single(Refused(Conclusion() with { Quality = value }).Errors));
+        Assert.Contains("« trend »", Assert.Single(Refused(Conclusion() with { Trend = value }).Errors));
+        Assert.Contains("« verdictScore »", Assert.Single(Refused(Conclusion() with { VerdictScore = value }).Errors));
+    }
+
+    [Theory]
+    [InlineData(null, "obligatoire")]
+    [InlineData(" ", "obligatoire")]
+    [InlineData("10/12/2026", "yyyy-MM-dd")]
+    [InlineData("2026-12-15", "futur")]
+    public void Validate_UnusableChartDate_IsRefused(string? chartDate, string reason)
+    {
+        var error = Assert.Single(Refused(ValidInput() with { ChartDate = chartDate }).Errors);
+
+        Assert.Contains("« chartDate »", error);
+        Assert.Contains(reason, error);
+    }
+
+    [Theory]
+    [InlineData("v1")]
+    [InlineData("v3")]
+    [InlineData(null)]
+    public void Validate_MethodOtherThanV2_IsRefused(string? version)
+        => Assert.Contains("« methodVersion »", Assert.Single(Refused(ValidInput() with { MethodVersion = version }).Errors));
 
     [Fact]
-    public void Validate_UnknownVerdictWithLowScore_ReportsOnlyTheVerdict()
-        => Assert.Contains("« verdict »", Assert.Single(Refused(ValidInput(verdict: "Maybe", score: 30)).Errors));
+    public void Validate_FormerV1Call_ListsEveryMissingField()
+    {
+        var errors = Refused(ValidInput() with
+        {
+            Verdict = "Go", Quality = null, Price = null, Trend = null, TrendPhase = null, VerdictScore = null,
+            ChartDate = null, MethodVersion = null
+        }).Errors;
+
+        Assert.Equal(8, errors.Count);
+    }
 
     [Theory]
     [InlineData(null)]
     [InlineData(-1)]
-    public void Validate_GoWithUnusableScore_ReportsOnlyTheScore(int? score)
-        => Assert.DoesNotContain("au moins 64", Assert.Single(Refused(ValidInput(verdict: "Go", score: score)).Errors));
+    public void Validate_UnusableScore_ReportsOnlyTheScore(int? score)
+        => Assert.Single(Refused(ValidInput() with { Score = score }).Errors);
 
     [Fact]
     public void Validate_InvalidIsin_IsRefusedWithExplicitMessage()
@@ -159,11 +298,10 @@ public class StockEvaluationValidatorTests
         => Assert.Contains(Refused(ValidInput(type: type)).Errors, e => e.Contains("« type »") && e.Contains("Moat"));
 
     [Theory]
-    [InlineData("Maybe")]
     [InlineData("1")]
-    [InlineData("Go, NoGo")]
+    [InlineData("Watch, Avoid")]
     public void Validate_UnknownVerdict_IsRefused(string verdict)
-        => Assert.Contains(Refused(ValidInput(verdict: verdict)).Errors, e => e.Contains("« verdict »"));
+        => Assert.Contains(Refused(ValidInput() with { Verdict = verdict }).Errors, e => e.Contains("« verdict »"));
 
     [Theory]
     [InlineData("12/12/2026")]

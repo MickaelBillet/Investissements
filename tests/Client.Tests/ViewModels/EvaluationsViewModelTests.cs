@@ -50,6 +50,18 @@ public class EvaluationsViewModelTests
     }
 
     [Fact]
+    public async Task InitializeAsync_MixedMethods_RanksByVerdictScoreThenScoreWithV1Last()
+    {
+        var vm = await LoadedVm(
+            Row("V1", score: 90),
+            Row("A", score: 60).AsV2(62),
+            Row("B", score: 70).AsV2(62),
+            Row("C", score: 50).AsV2(80));
+
+        Assert.Equal(["C", "B", "A", "V1"], vm.Rows.Select(r => r.Row.Isin));
+    }
+
+    [Fact]
     public async Task InitializeAsync_WhenServiceFails_SetsErrorAndStopsLoading()
     {
         _service.Setup(s => s.GetRankingAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("boom"));
@@ -92,6 +104,22 @@ public class EvaluationsViewModelTests
         var row = Assert.Single(vm.Rows);
         Assert.Equal("B", row.Row.Isin);
         Assert.Equal(2, row.Rank);
+    }
+
+    [Theory]
+    [InlineData("v1", "A")]
+    [InlineData("v2", "B")]
+    public async Task Rows_WithMethodFilter_KeepsThatMethodUntilCleared(string method, string expected)
+    {
+        var vm = await LoadedVm(Row("A"), Row("B").AsV2());
+
+        vm.MethodFilter = method;
+
+        Assert.Equal(expected, Assert.Single(vm.Rows).Row.Isin);
+        Assert.True(vm.HasFilter);
+        vm.ClearFilters();
+        Assert.Equal(2, vm.Rows.Count);
+        Assert.False(vm.HasFilter);
     }
 
     [Fact]

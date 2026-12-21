@@ -361,7 +361,7 @@ Endpoint MCP (Model Context Protocol) — JSON-RPC 2.0. Permet à Claude Code d'
 | `get_snapshot_history` | — | `ISnapshotService.GetHistoryAsync` |
 | `get_geography_distribution` | `assetClass` (`Stocks`\|`Bonds`) | `IGeographyService.GetDistributionAsync` |
 | `get_watchlist` | — | `IWatchlistService.GetAllAsync` — liste `{ name, isin }` de l'onglet `Watchlist` (lignes sans nom ignorées) |
-| `get_stock_evaluations` | `verdict` (`Go`\|`ConditionalGo`\|`Neutral`\|`NoGo`), `inPortfolio`, `inWatchlist`, `includeDetails` (booléens, tous facultatifs) | `IStockEvaluationService.GetRankingAsync` — classement (§2.17) ; `includeDetails` ajoute `details`, sans le rapport complet |
+| `get_stock_evaluations` | `verdict` (`BuyAdvised`\|`BuyPossible`\|`Watch`\|`Avoid`, ou un verdict v1 : `Go`\|`ConditionalGo`\|`Neutral`\|`NoGo`), `methodVersion` (`v1`\|`v2`), `inPortfolio`, `inWatchlist`, `includeDetails` (booléens) — tous facultatifs | `IStockEvaluationService.GetRankingAsync` — classement (§2.17) ; `includeDetails` ajoute `details`, sans le rapport complet |
 | `save_stock_evaluation` | évaluation (§2.18) | `IStockEvaluationService.SaveAsync` — **seul outil qui écrit** |
 
 Chaque outil porte `annotations` : `{ "readOnlyHint": true }`, sauf `save_stock_evaluation` (`{ "readOnlyHint": false, "destructiveHint": false }`).
@@ -513,10 +513,12 @@ Classement des actions évaluées (onglet `StockEvaluations`, colonnes dans `CLA
   {
     "isin": "GB00BD3VFW73", "ticker": "CTEC", "name": "Convatec Group plc", "country": "Royaume-Uni",
     "sector": "Healthcare", "capSize": "Large", "envelope": "CTO", "type": "Moat",
-    "evaluationDate": "2026-12-12", "score": 46, "scoreMax": 90, "verdict": "NoGo",
+    "evaluationDate": "2026-12-12", "score": 46, "scoreMax": 90, "verdict": "Watch",
     "entryPrice": 215, "currency": "GBX", "summary": "…",
     "previousScore": 50, "previousEvaluationDate": "2026-06-01",
-    "inPortfolio": false, "inWatchlist": true, "details": null
+    "inPortfolio": false, "inWatchlist": true, "details": null,
+    "quality": 51, "price": 40, "trend": 50, "trendPhase": 2, "verdictScore": 47,
+    "chartDate": "2026-12-10", "methodVersion": "v2"
   }
 ]
 ```
@@ -524,7 +526,8 @@ Classement des actions évaluées (onglet `StockEvaluations`, colonnes dans `CLA
 - Dernière évaluation : date la plus récente ; à date égale, la ligne écrite en dernier.
 - `previousScore` / `previousEvaluationDate` : évaluation non archivée précédente du même ISIN et du même `type`, sinon `null`.
 - `inPortfolio` : un actif de `Asset` a cet ISIN et `currentTotal > 0`. `inWatchlist` : une ligne de `Watchlist` a le même nom normalisé (accents, casse, ponctuation et formes juridiques `ab`, `sa`, `se`, `plc`, `group`, `groupe`, `oyj`, `ag`, `nv`, `inc`, `corp`, `ltd`, `spa` ignorés) ; l'ISIN de la watchlist n'est pas lu. Aucun des deux n'est stocké.
-- Tri : `score` décroissant, puis `evaluationDate` décroissante.
+- `quality`, `price`, `trend`, `trendPhase`, `verdictScore`, `chartDate` : `null` pour une évaluation `v1`. `price` est une note sur 100, pas un montant.
+- Tri : `verdictScore` décroissant (`null` en dernier), puis `score`, puis `evaluationDate`, décroissants.
 - `details` vaut toujours `null` ici (il n'est rempli que par `get_stock_evaluations` avec `includeDetails`).
 - `500` sur exception inattendue.
 
@@ -551,7 +554,7 @@ Historique complet d'un ISIN (casse indifférente), archivées comprises, de la 
 | Aucune évaluation pour cet ISIN | `404` |
 | Exception inattendue | `500` |
 
-**Entrée de `save_stock_evaluation`** (arguments MCP) : `isin`, `ticker`, `name`, `country`, `sector`, `capSize` (`Small`/`Mid`/`Large`), `envelope` (`PEA`/`CTO`/`LifeInsurance`, soit l'assurance vie), `type` (`Moat`), `evaluationDate` (facultative, `yyyy-MM-dd`, défaut : aujourd'hui, jamais dans le futur), `score`, `scoreMax` (facultatif, 90), `verdict` (`Go`/`ConditionalGo`/`Neutral`/`NoGo` ; `Go` est refusé sous un score de 64), `entryPrice`, `currency`, `summary`, et `details` : `criteria` (les 9 clés `switchingCost`, `pricingPower`, `growthNature`, `guidanceTrack`, `competition`, `revenueGrowth7`, `freeCashFlow`, `roe15`, `netDebtEbitda2`, chacune `{ score 0–10, comment, partialData }`), `decorrelation`, `valuation`, `catalysts`, `counterThesis`, `reportMarkdown`. Obligatoires : `isin`, `name`, `capSize`, `envelope`, `type`, `score`, `verdict`, `summary`, `details.criteria`. Le schéma demande que chaque `comment`, `decorrelation` et chaque élément de `catalysts` et `counterThesis` reprennent mot pour mot le texte de l'analyse montrée à l'utilisateur (phrases complètes en français, sans abréviation) : le dashboard les affiche tels quels, et une consigne de « courte justification » produisait des notes illisibles. Le rapport est rangé dans sa propre colonne ; le reste de `details` dans `DetailsJson`. Chaque cellule fait au plus 50 000 caractères. Une action archivée qui est enregistrée de nouveau voit toutes ses lignes désarchivées. Réponse en succès : `{ evaluationId, isin, name, evaluationDate, score, scoreMax, verdict }`.
+**Entrée de `save_stock_evaluation`** (arguments MCP) : `isin`, `ticker`, `name`, `country`, `sector`, `capSize` (`Small`/`Mid`/`Large`), `envelope` (`PEA`/`CTO`/`LifeInsurance`, soit l'assurance vie), `type` (`Moat`), `evaluationDate` (facultative, `yyyy-MM-dd`, défaut : aujourd'hui, jamais dans le futur), `score`, `scoreMax` (facultatif, 90), `methodVersion` (`v2`), `quality` (`score` / 90 ramené sur 100, ±1), `price` (100, 80, 60, 40, 20 ou 0), `trend` (0–100), `trendPhase` (1–4), `verdictScore` (arrondi de 0,35 × `quality` + 0,35 × `price` + 0,30 × `trend`, ±1 ; l'Api garde sa propre valeur, recalculée à chaque lecture et non stockée), `chartDate` (`yyyy-MM-dd`, jamais dans le futur), `verdict` (`BuyAdvised` à partir de 75, `BuyPossible` à partir de 60, `Watch` à partir de 45, `Avoid` en dessous ou en phase 4 ; tout autre verdict est refusé), `entryPrice`, `currency`, `summary`, et `details` : `criteria` (les 9 clés `switchingCost`, `pricingPower`, `growthNature`, `guidanceTrack`, `competition`, `revenueGrowth7`, `freeCashFlow`, `roe15`, `netDebtEbitda2`, chacune `{ score 0–10, comment, partialData }`), `decorrelation`, `valuation`, `catalysts`, `counterThesis`, `reportMarkdown`. Obligatoires : `isin`, `name`, `capSize`, `envelope`, `type`, `score`, `verdict`, `summary`, `details.criteria` et les sept champs de `methodVersion` à `chartDate`. Le schéma demande que chaque `comment`, `decorrelation` et chaque élément de `catalysts` et `counterThesis` reprennent mot pour mot le texte de l'analyse montrée à l'utilisateur (phrases complètes en français, sans abréviation) : le dashboard les affiche tels quels, et une consigne de « courte justification » produisait des notes illisibles. Le rapport est rangé dans sa propre colonne ; le reste de `details` dans `DetailsJson`. Chaque cellule fait au plus 50 000 caractères. Une action archivée qui est enregistrée de nouveau voit toutes ses lignes désarchivées. Réponse en succès : `{ evaluationId, isin, name, evaluationDate, score, scoreMax, quality, price, trend, trendPhase, verdictScore, verdict, chartDate, methodVersion }`.
 
 ### 2.19 `DELETE /api/evaluations/{isin}`
 
@@ -599,10 +602,10 @@ Les DTOs sont définis dans le projet `Shared` et partagés avec le Blazor WASM.
 | `WatchlistItemDto` | `src/Common/Shared/Models/WatchlistItemDto.cs` | name, isin |
 | `WebSearchRequestDto` | `src/Common/Shared/Models/WebSearchDto.cs` | query, topic (`WebSearchTopic`), timeRange (`WebSearchTimeRange`) — enums sérialisés en noms |
 | `WebSearchResultDto` | `src/Common/Shared/Models/WebSearchDto.cs` | title, url, content, publishedDate? |
-| `StockEvaluation` | `src/Common/Shared/Models/Evaluations/StockEvaluation.cs` | evaluationId, isin, ticker, name, country, sector, capSize, envelope, type, evaluationDate, score, scoreMax, verdict, entryPrice?, currency?, summary, isArchived, details?, reportMarkdown? |
-| `EvaluationRankingRow` | `src/Common/Shared/Models/Evaluations/EvaluationRankingRow.cs` | champs d'identité et de score de `StockEvaluation` (sans id ni archivage), previousScore?, previousEvaluationDate?, inPortfolio, inWatchlist, details? |
+| `StockEvaluation` | `src/Common/Shared/Models/Evaluations/StockEvaluation.cs` | evaluationId, isin, ticker, name, country, sector, capSize, envelope, type, evaluationDate, score, scoreMax, verdict, entryPrice?, currency?, summary, isArchived, details?, reportMarkdown?, quality?, price?, trend?, trendPhase?, verdictScore?, chartDate?, methodVersion |
+| `EvaluationRankingRow` | `src/Common/Shared/Models/Evaluations/EvaluationRankingRow.cs` | champs d'identité et de score de `StockEvaluation` (sans id ni archivage), previousScore?, previousEvaluationDate?, inPortfolio, inWatchlist, details?, puis les mêmes champs v2 |
 | `MoatDetails` / `MoatCriterion` / `MoatValuation` | `src/Common/Shared/Models/Evaluations/MoatDetails.cs` | criteria (clé → score, comment, partialData), decorrelation?, valuation? (price?, per?, evEbitda?, entryPrice?), catalysts, counterThesis |
-| Enums `EvaluationType`, `MoatVerdict`, `CapSize`, `Envelope` | `src/Common/Shared/Models/Evaluations/` | sérialisés en noms (`Moat` ; `Go`/`ConditionalGo`/`Neutral`/`NoGo` ; `Small`/`Mid`/`Large` ; `PEA`/`CTO`/`LifeInsurance`) |
+| Enums `EvaluationType`, `MoatVerdict`, `CapSize`, `Envelope` | `src/Common/Shared/Models/Evaluations/` | sérialisés en noms (`Moat` ; `BuyAdvised`/`BuyPossible`/`Watch`/`Avoid`, et en lecture `Go`/`ConditionalGo`/`Neutral`/`NoGo` ; `Small`/`Mid`/`Large` ; `PEA`/`CTO`/`LifeInsurance`) |
 | `AggregateDto` | `src/Common/Shared/Models/AggregateDto.cs` | agrégat par groupe (name, totalPurchases?, totalSales?, dividends?, currentTotal, hasIncompleteData, unrealizedGain?, yield?, roi?, weightInGroup, weightInPortfolio) |
 
 > Les champs suffixés `?` sont nullable — `null` quand la valeur est indisponible ou non calculable.
