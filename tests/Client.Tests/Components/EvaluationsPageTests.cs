@@ -188,7 +188,7 @@ public class EvaluationsPageTests : BunitContext, IAsyncLifetime
     public void EvaluationDetail_WithHistory_ShowsLatestAndHistory()
     {
         _service.Setup(s => s.GetHistoryAsync("XX0000000001", It.IsAny<CancellationToken>())).ReturnsAsync([
-            TestData.Evaluation(name: "Alpha Industries", score: 60, date: new DateOnly(2026, 1, 1), isArchived: true),
+            TestData.Evaluation(name: "Alpha Industries", score: 60, date: new DateOnly(2026, 1, 1)),
             TestData.Evaluation(name: "Alpha Industries", score: 72, date: new DateOnly(2026, 6, 1))]);
 
         var cut = Render<EvaluationDetail>(p => p.Add(c => c.Isin, "XX0000000001"));
@@ -198,7 +198,6 @@ public class EvaluationsPageTests : BunitContext, IAsyncLifetime
         Assert.Equal(2, history.Count);
         Assert.Contains("72/90", history[0].TextContent);
         Assert.Contains("60/90", history[1].TextContent);
-        Assert.DoesNotContain(TestData.Translate("Evaluation_Archived"), cut.Markup);
     }
 
     [Fact]
@@ -212,14 +211,14 @@ public class EvaluationsPageTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void EvaluationDetail_ArchivedStock_ShowsTheWarning()
+    public void EvaluationDetail_ArchivedStock_ShowsNotFound()
     {
         _service.Setup(s => s.GetHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([TestData.Evaluation(isArchived: true)]);
 
         var cut = Render<EvaluationDetail>(p => p.Add(c => c.Isin, "XX0000000001"));
 
-        Assert.Contains(TestData.Translate("Evaluation_Archived"), cut.Markup);
+        Assert.Contains(TestData.Translate("Evaluation_NotFound"), cut.Markup);
     }
 
     [Fact]
