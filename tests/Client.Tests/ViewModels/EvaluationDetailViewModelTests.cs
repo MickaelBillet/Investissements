@@ -31,11 +31,10 @@ public class EvaluationDetailViewModelTests
         Assert.Equal([72, 60], vm.History.Select(e => e.Score));
         Assert.False(vm.IsLoading);
         Assert.False(vm.NotFound);
-        Assert.False(vm.IsArchived);
     }
 
     [Fact]
-    public async Task LoadAsync_LatestArchived_FlagsTheStockAsArchived()
+    public async Task LoadAsync_ArchivedStock_SetsNotFound()
     {
         _service.Setup(s => s.GetHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([TestData.Evaluation(isArchived: true)]);
@@ -43,7 +42,22 @@ public class EvaluationDetailViewModelTests
 
         await vm.LoadAsync("XX0000000001");
 
-        Assert.True(vm.IsArchived);
+        Assert.True(vm.NotFound);
+        Assert.Null(vm.Latest);
+    }
+
+    [Fact]
+    public async Task LoadAsync_SomeArchivedEvaluations_KeepsOnlyTheOthers()
+    {
+        _service.Setup(s => s.GetHistoryAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([
+            TestData.Evaluation(score: 80, date: new DateOnly(2026, 9, 1), isArchived: true),
+            TestData.Evaluation(score: 72, date: new DateOnly(2026, 6, 1))]);
+        var vm = CreateVm();
+
+        await vm.LoadAsync("XX0000000001");
+
+        Assert.Equal([72], vm.History.Select(e => e.Score));
+        Assert.False(vm.NotFound);
     }
 
     [Fact]

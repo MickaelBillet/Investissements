@@ -239,8 +239,6 @@
   <data name="Evaluation_OpenPage" xml:space="preserve"><value>Ouvrir la page de l'action</value></data>
   <data name="Evaluation_BackToRanking" xml:space="preserve"><value>Retour au classement</value></data>
   <data name="Evaluation_NotFound" xml:space="preserve"><value>Aucune évaluation pour cette action.</value></data>
-  <data name="Evaluation_Archived" xml:space="preserve"><value>Cette action a été retirée du classement. Son historique reste consultable.</value></data>
-  <data name="Evaluation_ArchivedRow" xml:space="preserve"><value>Évaluation retirée du classement</value></data>
   <data name="Evaluation_History" xml:space="preserve"><value>Historique des évaluations</value></data>
   <data name="Evaluation_EvaluatedOn" xml:space="preserve"><value>Évaluée le {0}</value></data>
   <data name="Evaluation_Tab_Analysis" xml:space="preserve"><value>Analyse</value></data>

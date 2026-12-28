@@ -19,13 +19,10 @@ public class EvaluationDetailViewModel(IEvaluationService evaluationService, ILo
     public bool     NotFound  { get; private set; }
     public string?  Error     { get; private set; }
 
-    /// <summary>Every evaluation of the stock, archived ones included, most recent first.</summary>
+    /// <summary>The non-archived evaluations of the stock, most recent first.</summary>
     public IReadOnlyList<StockEvaluation> History { get; private set; } = [];
 
     public StockEvaluation? Latest => History.Count > 0 ? History[0] : null;
-
-    /// <summary>The stock was removed from the ranking: its page stays readable from a link.</summary>
-    public bool IsArchived => Latest?.IsArchived == true;
 
     public async Task LoadAsync(string isin, CancellationToken ct = default)
     {
@@ -40,7 +37,9 @@ public class EvaluationDetailViewModel(IEvaluationService evaluationService, ILo
 
         try
         {
+            // A stock removed from the ranking is not reachable from the app any more: its page is not found either.
             History = (await evaluationService.GetHistoryAsync(isin, ct))
+                .Where(e => !e.IsArchived)
                 .OrderByDescending(e => e.EvaluationDate)
                 .ToList();
             NotFound = History.Count == 0;

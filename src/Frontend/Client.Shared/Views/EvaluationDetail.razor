@@ -34,11 +34,6 @@ else
         </MudText>
     </MudStack>
 
-    @if (ViewModel.IsArchived)
-    {
-        <MudAlert Severity="Severity.Warning" Class="mb-3">@L.Translate("Evaluation_Archived")</MudAlert>
-    }
-
     <MudGrid Spacing="4">
         <MudItem xs="12" md="8">
             <MudPaper Elevation="0" Class="pa-4" Style="border:1px solid #E9E9E7;">
@@ -60,15 +55,8 @@ else
                     <tbody>
                         @foreach (var evaluation in ViewModel.History)
                         {
-                            <tr style="@(evaluation.IsArchived ? "color:#A0A0A0;" : null)">
-                                <td>
-                                    @evaluation.EvaluationDate.ToString("dd/MM/yyyy")
-                                    @if (evaluation.IsArchived)
-                                    {
-                                        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="MudBlazor.Size.Small" Class="ml-1"
-                                                 title="@L.Translate("Evaluation_ArchivedRow")" aria-label="@L.Translate("Evaluation_ArchivedRow")" />
-                                    }
-                                </td>
+                            <tr>
+                                <td>@evaluation.EvaluationDate.ToString("dd/MM/yyyy")</td>
                                 <td>@evaluation.Score/@evaluation.ScoreMax</td>
                                 <td>@ScoreBand.Display(evaluation.VerdictScore)</td>
                                 <td><VerdictChip Verdict="@evaluation.Verdict" MethodVersion="@evaluation.MethodVersion" /></td>
