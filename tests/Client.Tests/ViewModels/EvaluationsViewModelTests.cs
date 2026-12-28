@@ -28,10 +28,11 @@ public class EvaluationsViewModelTests
         return vm;
     }
 
-    private static EvaluationRankingRow Row(string isin, int score = 70, DateOnly? date = null, MoatVerdict verdict = MoatVerdict.Go,
-        string country = "France", bool inPortfolio = false, bool inWatchlist = false) =>
+    private static EvaluationRankingRow Row(string isin, int score = 70, DateOnly? date = null,
+        MoatVerdict verdict = MoatVerdict.BuyPossible, string country = "France", bool inPortfolio = false,
+        bool inWatchlist = false, int verdictScore = 66) =>
         TestData.EvaluationRow(isin: isin, name: $"Société {isin}", score: score, date: date, verdict: verdict,
-            country: country, inPortfolio: inPortfolio, inWatchlist: inWatchlist);
+            country: country, inPortfolio: inPortfolio, inWatchlist: inWatchlist, verdictScore: verdictScore);
 
     // ── Loading ───────────────────────────────────────────────────────────────
 
@@ -50,16 +51,16 @@ public class EvaluationsViewModelTests
     }
 
     [Fact]
-    public async Task InitializeAsync_MixedMethods_RanksByMoatScoreThenVerdictScore()
+    public async Task InitializeAsync_RanksByMoatScoreThenVerdictScore()
     {
         var vm = await LoadedVm(
-            Row("A", score: 50).AsV2(80),
-            Row("B", score: 70),
-            Row("C", score: 70).AsV2(62),
-            Row("D", score: 70).AsV2(66),
-            Row("V1", score: 90));
+            Row("A", score: 50, verdictScore: 80),
+            Row("B", score: 70, verdictScore: 60),
+            Row("C", score: 70, verdictScore: 62),
+            Row("D", score: 70, verdictScore: 66),
+            Row("E", score: 90, verdictScore: 40));
 
-        Assert.Equal(["V1", "D", "C", "B", "A"], vm.Rows.Select(r => r.Row.Isin));
+        Assert.Equal(["E", "D", "C", "B", "A"], vm.Rows.Select(r => r.Row.Isin));
     }
 
     [Fact]
@@ -98,25 +99,23 @@ public class EvaluationsViewModelTests
     [Fact]
     public async Task Rows_WithFilters_KeepsTheRankOfTheWholeRanking()
     {
-        var vm = await LoadedVm(Row("A", score: 80, verdict: MoatVerdict.Go), Row("B", score: 60, verdict: MoatVerdict.Neutral));
+        var vm = await LoadedVm(Row("A", score: 80, verdict: MoatVerdict.BuyAdvised), Row("B", score: 60, verdict: MoatVerdict.Watch));
 
-        vm.VerdictFilter = MoatVerdict.Neutral;
+        vm.VerdictFilter = MoatVerdict.Watch;
 
         var row = Assert.Single(vm.Rows);
         Assert.Equal("B", row.Row.Isin);
         Assert.Equal(2, row.Rank);
     }
 
-    [Theory]
-    [InlineData("v1", "A")]
-    [InlineData("v2", "B")]
-    public async Task Rows_WithMethodFilter_KeepsThatMethodUntilCleared(string method, string expected)
+    [Fact]
+    public async Task Rows_WithVerdictFilter_KeepsThatVerdictUntilCleared()
     {
-        var vm = await LoadedVm(Row("A"), Row("B").AsV2());
+        var vm = await LoadedVm(Row("A", verdict: MoatVerdict.Avoid), Row("B"));
 
-        vm.MethodFilter = method;
+        vm.VerdictFilter = MoatVerdict.Avoid;
 
-        Assert.Equal(expected, Assert.Single(vm.Rows).Row.Isin);
+        Assert.Equal("A", Assert.Single(vm.Rows).Row.Isin);
         Assert.True(vm.HasFilter);
         vm.ClearFilters();
         Assert.Equal(2, vm.Rows.Count);

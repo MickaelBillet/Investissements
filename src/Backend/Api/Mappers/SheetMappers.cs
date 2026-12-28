@@ -68,8 +68,8 @@ internal static class SheetMappers
     private const int ColEvTrendPhase     = 21;
     private const int ColEvVerdict        = 22;
     private const int ColEvChartDate      = 23;
-    private const int ColEvMethodVersion  = 24;
-    private const int StockEvaluationColumnCount = 25;
+    // Column Y (MethodVersion) belongs to a former method: it is no longer read or written.
+    private const int StockEvaluationColumnCount = 24;
 
     private static readonly JsonSerializerOptions DetailsJsonOptions = new()
     {
@@ -179,10 +179,17 @@ internal static class SheetMappers
     /// </summary>
     public static StockEvaluation? BuildStockEvaluation(IReadOnlyList<object> row)
     {
-        var date     = AsDateOrNull(Cell(row, ColEvDate));
-        var score    = AsDecimalOrNull(Cell(row, ColEvScore));
-        var scoreMax = AsDecimalOrNull(Cell(row, ColEvScoreMax));
+        var date       = AsDateOrNull(Cell(row, ColEvDate));
+        var score      = AsDecimalOrNull(Cell(row, ColEvScore));
+        var scoreMax   = AsDecimalOrNull(Cell(row, ColEvScoreMax));
+        var quality    = AsIntOrNull(Cell(row, ColEvQuality));
+        var price      = AsIntOrNull(Cell(row, ColEvPrice));
+        var trend      = AsIntOrNull(Cell(row, ColEvTrend));
+        var trendPhase = AsIntOrNull(Cell(row, ColEvTrendPhase));
+        var chartDate  = AsDateOrNull(Cell(row, ColEvChartDate));
+        // A row of the former method has neither the components nor a verdict of today's list: it is unreadable.
         if (date is null || score is null || scoreMax is null
+            || quality is null || price is null || trend is null || trendPhase is null || chartDate is null
             || !TryParseEnum(Cell(row, ColEvCapSize), out CapSize capSize)
             || !TryParseEnum(Cell(row, ColEvEnvelope), out Envelope envelope)
             || !TryParseEnum(Cell(row, ColEvType), out EvaluationType type)
@@ -190,9 +197,6 @@ internal static class SheetMappers
             return null;
 
         var currency = AsString(Cell(row, ColEvCurrency))?.Trim();
-        var quality  = AsIntOrNull(Cell(row, ColEvQuality));
-        var price    = AsIntOrNull(Cell(row, ColEvPrice));
-        var trend    = AsIntOrNull(Cell(row, ColEvTrend));
         return new StockEvaluation(
             EvaluationId  : AsString(Cell(row, ColEvId))?.Trim() ?? "",
             Isin          : GetStockEvaluationIsin(row),
@@ -211,16 +215,12 @@ internal static class SheetMappers
             Currency      : string.IsNullOrEmpty(currency) ? null : currency,
             Summary       : AsString(Cell(row, ColEvSummary)) ?? "",
             IsArchived    : IsStockEvaluationArchived(row),
-            Quality       : quality,
-            Price         : price,
-            Trend         : trend,
-            TrendPhase    : AsIntOrNull(Cell(row, ColEvTrendPhase)),
-            VerdictScore  : quality is { } q && price is { } p && trend is { } t ? VerdictMethod.ComputeScore(q, p, t) : null,
-            ChartDate     : AsDateOrNull(Cell(row, ColEvChartDate)),
-            // Rows older than the column have no version.
-            MethodVersion : AsString(Cell(row, ColEvMethodVersion))?.Trim().ToLowerInvariant() is { Length: > 0 } version
-                ? version
-                : VerdictMethod.V1);
+            Quality       : quality.Value,
+            Price         : price.Value,
+            Trend         : trend.Value,
+            TrendPhase    : trendPhase.Value,
+            VerdictScore  : VerdictMethod.ComputeScore(quality.Value, price.Value, trend.Value),
+            ChartDate     : chartDate.Value);
     }
 
     private static int? AsIntOrNull(object? v) => AsDecimalOrNull(v) is { } value ? (int)value : null;
@@ -238,7 +238,7 @@ internal static class SheetMappers
     public static string SerializeMoatDetails(MoatDetails details)
         => JsonSerializer.Serialize(details, DetailsJsonOptions);
 
-    /// <summary>The 25 cells (A–Y) of a new row. Dates are written as <c>yyyy-MM-dd</c> text, empty values as "".</summary>
+    /// <summary>The 24 cells (A–X) of a new row. Dates are written as <c>yyyy-MM-dd</c> text, empty values as "".</summary>
     public static IReadOnlyList<object> ToStockEvaluationRow(StockEvaluation evaluation)
     {
         var row = new object[StockEvaluationColumnCount];
@@ -261,12 +261,11 @@ internal static class SheetMappers
         row[ColEvDetailsJson]    = evaluation.Details is null ? "" : SerializeMoatDetails(evaluation.Details);
         row[ColEvIsArchived]     = evaluation.IsArchived;
         row[ColEvReportMarkdown] = evaluation.ReportMarkdown ?? "";
-        row[ColEvQuality]        = (object?)evaluation.Quality ?? "";
-        row[ColEvPrice]          = (object?)evaluation.Price ?? "";
-        row[ColEvTrend]          = (object?)evaluation.Trend ?? "";
-        row[ColEvTrendPhase]     = (object?)evaluation.TrendPhase ?? "";
-        row[ColEvChartDate]      = evaluation.ChartDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
-        row[ColEvMethodVersion]  = evaluation.MethodVersion;
+        row[ColEvQuality]        = evaluation.Quality;
+        row[ColEvPrice]          = evaluation.Price;
+        row[ColEvTrend]          = evaluation.Trend;
+        row[ColEvTrendPhase]     = evaluation.TrendPhase;
+        row[ColEvChartDate]      = evaluation.ChartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return row;
     }
 

@@ -57,20 +57,20 @@ public class CompareEvaluationsDialogTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task CompareEvaluationsDialog_V2AndV1_ShowsComponentsAndDashes()
+    public async Task CompareEvaluationsDialog_TwoStocks_ShowsTheComponentsOfEach()
     {
-        var alpha = Compared("XX0000000001", "Alpha Industries", 72, 8, EvaluationStatus.None);
+        var beta = Compared("XX0000000002", "Beta Services", 55, 6, EvaluationStatus.None);
         var provider = await OpenAsync(
-            alpha with { Evaluation = alpha.Evaluation.AsV2() },
-            Compared("XX0000000002", "Beta Services", 55, 6, EvaluationStatus.None));
+            Compared("XX0000000001", "Alpha Industries", 72, 8, EvaluationStatus.None),
+            beta with { Evaluation = beta.Evaluation with { Quality = 61, VerdictScore = 59 } });
 
         string[] Cells(string row) => provider.FindAll($"tr[data-row='{row}'] td").Skip(1).Select(td => td.TextContent.Trim()).ToArray();
 
-        Assert.Equal(["80", "—"], Cells("quality"));
-        Assert.Equal(["60", "—"], Cells("price"));
-        Assert.Equal(["55", "—"], Cells("trend"));
-        Assert.Equal(["66", "—"], Cells("score"));
-        Assert.Equal(["15/12/2026", "—"], Cells("chartDate"));
+        Assert.Equal(["80", "61"], Cells("quality"));
+        Assert.Equal(["60", "60"], Cells("price"));
+        Assert.Equal(["55", "55"], Cells("trend"));
+        Assert.Equal(["66", "59"], Cells("score"));
+        Assert.Equal(["15/12/2026", "15/12/2026"], Cells("chartDate"));
     }
 
     [Fact]

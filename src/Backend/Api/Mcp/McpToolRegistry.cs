@@ -60,7 +60,7 @@ internal static class McpToolRegistry
 
         new("get_stock_evaluations",
             "Returns the ranking of evaluated stocks: one row per stock with its latest evaluation, its previous score, "
-            + "and whether it is held in the portfolio or in the watchlist. Sorted by verdict score, then moat score, then date; v1 evaluations, which have no verdict score, come last.",
+            + "and whether it is held in the portfolio or in the watchlist. Sorted by verdict score, then moat score, then date.",
             GetStockEvaluationsSchema(), ReadOnly),
     ];
 
@@ -131,7 +131,7 @@ internal static class McpToolRegistry
                 ["verdict"]        = new
                 {
                     type = "string",
-                    @enum = VerdictMethod.Verdicts.Select(v => v.ToString()).ToArray(),
+                    @enum = Enum.GetNames<MoatVerdict>(),
                     description = $"Follows from verdictScore: BuyAdvised from {VerdictMethod.BuyAdvisedThreshold}, "
                         + $"BuyPossible from {VerdictMethod.BuyPossibleThreshold}, Watch from {VerdictMethod.WatchThreshold}, Avoid below. "
                         + $"Always Avoid when trendPhase is {VerdictMethod.VetoTrendPhase}. Any other verdict is refused."
@@ -142,7 +142,6 @@ internal static class McpToolRegistry
                 ["trendPhase"]     = new { type = "integer", minimum = VerdictMethod.FirstTrendPhase, maximum = VerdictMethod.LastTrendPhase, description = "Weinstein phase read on the chart." },
                 ["verdictScore"]   = Percent("round(0.35 x quality + 0.35 x price + 0.30 x trend), halves rounded up. The server recomputes it and checks the verdict against its own value."),
                 ["chartDate"]      = Text("Date of the chart screenshot the trend was read on, yyyy-MM-dd."),
-                ["methodVersion"]  = new { type = "string", @enum = new[] { VerdictMethod.V2 } },
                 ["entryPrice"]     = new { type = "number", description = "Target entry price." },
                 ["currency"]       = Text("Currency of the prices (e.g. EUR, USD, GBX)."),
                 ["summary"]        = Text("Summary in 2-3 lines."),
@@ -178,7 +177,7 @@ internal static class McpToolRegistry
                 }
             },
             required = new[] { "isin", "name", "capSize", "envelope", "type", "score", "verdict", "summary", "details",
-                "quality", "price", "trend", "trendPhase", "verdictScore", "chartDate", "methodVersion" }
+                "quality", "price", "trend", "trendPhase", "verdictScore", "chartDate" }
         };
     }
 
@@ -187,8 +186,7 @@ internal static class McpToolRegistry
         type = "object",
         properties = new Dictionary<string, object>
         {
-            ["verdict"]        = new { type = "string", @enum = Enum.GetNames<MoatVerdict>(), description = "Only stocks with this verdict. Go, ConditionalGo, Neutral and NoGo only exist on v1 evaluations." },
-            ["methodVersion"]  = new { type = "string", @enum = VerdictMethod.Versions, description = "Only stocks whose latest evaluation uses this method: v2 (verdict score out of 100) or v1 (former verdict, no verdict score)." },
+            ["verdict"]        = new { type = "string", @enum = Enum.GetNames<MoatVerdict>(), description = "Only stocks with this verdict." },
             ["inPortfolio"]    = new { type = "boolean", description = "Only stocks held (true) or not held (false)." },
             ["inWatchlist"]    = new { type = "boolean", description = "Only stocks in the watchlist (true) or not (false)." },
             ["includeDetails"] = new { type = "boolean", description = "Adds the criteria, valuation, catalysts and counter-thesis of the latest evaluation (never the full report). Default false." }

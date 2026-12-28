@@ -230,21 +230,21 @@ Les évaluations sont enregistrées par l'outil MCP `save_stock_evaluation` (gri
 | Colonne | Contenu |
 |---|---|
 | (case) | Sélection pour la comparaison (§11.4) — 3 au plus, les autres cases se grisent |
-| Rang | Position dans le classement complet (score moat, puis score sur 100, puis date, décroissants ; à moat égal, les évaluations v1 après les v2) ; un filtre ne renumérote pas |
+| Rang | Position dans le classement complet (score moat, puis score sur 100, puis date, décroissants) ; un filtre ne renumérote pas |
 | Nom, Pays | Tels qu'enregistrés |
 | Secteur | Traduit avec les libellés des donuts sectoriels du dashboard (« Healthcare » → « Santé », « Consumer Staples » → « Conso. courante ») ; un secteur inconnu s'affiche tel qu'enregistré |
 | Capitalisation | Small / Mid / Large |
 | Moat | Pastille `score/90` : vert ≥ 64, orange 50–63, rouge < 50 ; flèche ↑ ou ↓ si l'évaluation précédente avait un autre score, avec en infobulle « ancien → nouveau (évaluation du jj/mm/aaaa) ». Un clic ouvre le panneau (§11.2) |
-| Q, P, T | Qualité, prix et tendance, sur 100 ; « — » en v1. L'en-tête porte une infobulle |
-| Score | Score sur 100 ; « — » en v1 |
-| Verdict | Achat conseillé (vert), Achat possible (bleu), Surveiller (orange), À fuir pour le moment (rouge), en pastille pleine. Verdicts v1 (GO, GO conditionnel, Neutre, NO-GO) : pastille grise à contour, suivie de « v1 » |
+| Q, P, T | Qualité, prix et tendance, sur 100. L'en-tête porte une infobulle |
+| Score | Score sur 100 |
+| Verdict | Achat conseillé (vert), Achat possible (bleu), Surveiller (orange), À fuir pour le moment (rouge), en pastille pleine |
 | Graphique | Date de la capture graphique, avec la pastille « périmé » si elle a plus de 14 jours |
 | Date | Date de la dernière évaluation |
 | Statut | Portefeuille (prioritaire), Watchlist ou « — » |
 | (corbeille) | Retire l'action du classement après confirmation « Supprimer X du classement ? » ; l'historique reste dans le Sheet. Notification de succès ou d'erreur |
 
-- Une ligne v1 est estompée. Le tableau défile horizontalement si l'écran est trop étroit.
-- Filtres combinables, effaçables : verdict, méthode (v2, v1), statut, pays. La liste Pays ne propose que les pays présents dans le classement ; si la dernière action du pays filtré disparaît (archivage, synchronisation), le filtre est effacé. L'enveloppe n'est ni affichée ni filtrable dans le classement : elle figure sur la page de l'action (§11.3).
+- Le tableau défile horizontalement si l'écran est trop étroit.
+- Filtres combinables, effaçables : verdict, statut, pays. La liste Pays ne propose que les pays présents dans le classement ; si la dernière action du pays filtré disparaît (archivage, synchronisation), le filtre est effacé. L'enveloppe n'est ni affichée ni filtrable dans le classement : elle figure sur la page de l'action (§11.3).
 - Un clic sur la ligne ouvre la page de l'action (§11.3).
 - Classement vide : « Aucune évaluation enregistrée. » ; aucun résultat filtré : « Aucune évaluation ne correspond aux filtres. »
 
@@ -264,6 +264,6 @@ Le bouton **Comparer (n/3)** est actif à partir de deux actions cochées. Il ou
 
 ### 11.5 Détail commun d'une évaluation
 
-Score moat, verdict, date, puis, en v2 seulement, un tableau (qualité, prix, tendance et phase Weinstein, score sur 100, date du graphique), synthèse et deux onglets :
+Score moat, verdict, date, puis un tableau (qualité, prix, tendance et phase Weinstein, score sur 100, date du graphique), synthèse et deux onglets :
 - **Analyse** : les 9 critères dans l'ordre de la grille (barre sur 10 colorée comme le score, justification, icône « Données partielles » le cas échéant), valorisation (cours, PER, VE/EBITDA, prix d'entrée ; une valeur absente n'est pas affichée), catalyseurs, contre-thèse, décorrélation avec le portefeuille.
 - **Rapport complet** : le rapport markdown (titres, listes, tableaux). Le HTML qu'il contient est affiché comme du texte, et seuls les liens web (`http`, `https`, `mailto`) et relatifs sont conservés. Onglet grisé s'il n'y a pas de rapport.

@@ -223,10 +223,6 @@
   <data name="Col_Verdict" xml:space="preserve"><value>Verdict</value></data>
   <data name="Col_EvaluationDate" xml:space="preserve"><value>Date</value></data>
   <data name="Col_Status" xml:space="preserve"><value>Statut</value></data>
-  <data name="Evaluation_Verdict_Go" xml:space="preserve"><value>GO</value></data>
-  <data name="Evaluation_Verdict_ConditionalGo" xml:space="preserve"><value>GO conditionnel</value></data>
-  <data name="Evaluation_Verdict_Neutral" xml:space="preserve"><value>Neutre</value></data>
-  <data name="Evaluation_Verdict_NoGo" xml:space="preserve"><value>NO-GO</value></data>
   <data name="Evaluation_Status_Portfolio" xml:space="preserve"><value>Portefeuille</value></data>
   <data name="Evaluation_Status_Watchlist" xml:space="preserve"><value>Watchlist</value></data>
   <data name="Evaluation_Status_None" xml:space="preserve"><value>—</value></data>
@@ -285,10 +281,6 @@
   <data name="Col_PriceScore" xml:space="preserve"><value>P</value></data>
   <data name="Col_Trend" xml:space="preserve"><value>T</value></data>
   <data name="Col_ChartDate" xml:space="preserve"><value>Graphique</value></data>
-  <data name="Col_Method" xml:space="preserve"><value>Méthode</value></data>
-  <data name="Evaluation_Method_v1" xml:space="preserve"><value>v1 (ancienne)</value></data>
-  <data name="Evaluation_Method_v2" xml:space="preserve"><value>v2 (score sur 100)</value></data>
-  <data name="Evaluation_LegacyMethod" xml:space="preserve"><value>Ancienne méthode : verdict tiré du seul score moat, sans prix ni tendance.</value></data>
   <data name="Evaluation_MoatHint" xml:space="preserve"><value>Score de la grille moat, sur 90</value></data>
   <data name="Evaluation_QualityHint" xml:space="preserve"><value>Qualité : score moat ramené sur 100</value></data>
   <data name="Evaluation_PriceHint" xml:space="preserve"><value>Prix : écart entre le cours et le prix d'entrée, sur 100</value></data>

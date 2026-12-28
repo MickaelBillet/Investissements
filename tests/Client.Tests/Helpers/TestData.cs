@@ -86,14 +86,17 @@ internal static class TestData
         new(date ?? new DateOnly(2025, 1, 1), roic, lifeStrategy, msciWorld);
 
     // Fictitious names and ISINs only: the repository is public.
+    // Q 80, P 60 and T 55 in phase 2 give a verdict score of 66; the chart is dated 2026-12-15.
     public static EvaluationRankingRow EvaluationRow(
         string isin = "XX0000000001", string name = "Alpha Industries", int score = 70,
-        MoatVerdict verdict = MoatVerdict.Go, DateOnly? date = null, string country = "France",
+        MoatVerdict verdict = MoatVerdict.BuyPossible, DateOnly? date = null, string country = "France",
         Envelope envelope = Envelope.PEA, bool inPortfolio = false, bool inWatchlist = false,
-        int? previousScore = null, DateOnly? previousDate = null, string sector = "Industrial") =>
+        int? previousScore = null, DateOnly? previousDate = null, string sector = "Industrial",
+        int verdictScore = 66, DateOnly? chartDate = null) =>
         new(isin, "ALPH", name, country, sector, CapSize.Mid, envelope, EvaluationType.Moat,
             date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, null, null, "Synthèse.",
-            previousScore, previousDate, inPortfolio, inWatchlist);
+            previousScore, previousDate, inPortfolio, inWatchlist,
+            80, 60, 55, 2, verdictScore, chartDate ?? new DateOnly(2026, 12, 15));
 
     // TimeProvider.System would make the age of a chart depend on the day the tests run.
     private sealed class FixedTimeProvider : TimeProvider
@@ -105,34 +108,17 @@ internal static class TestData
     /// <summary>Clock stopped on 2026-12-21.</summary>
     public static void AddFixedTime(this IServiceCollection services) => services.AddSingleton<TimeProvider>(new FixedTimeProvider());
 
-    /// <summary>The same row scored with the v2 method: Q 80, P 60, T 55 in phase 2.</summary>
-    public static EvaluationRankingRow AsV2(this EvaluationRankingRow row, int verdictScore = 66,
-        MoatVerdict verdict = MoatVerdict.BuyPossible, DateOnly? chartDate = null) =>
-        row with
-        {
-            Quality = 80, Price = 60, Trend = 55, TrendPhase = 2, VerdictScore = verdictScore, Verdict = verdict,
-            ChartDate = chartDate ?? new DateOnly(2026, 12, 15), MethodVersion = VerdictMethod.V2
-        };
-
-    /// <summary>The same evaluation scored with the v2 method: Q 80, P 60, T 55 in phase 2.</summary>
-    public static StockEvaluation AsV2(this StockEvaluation evaluation, int verdictScore = 66,
-        MoatVerdict verdict = MoatVerdict.BuyPossible, DateOnly? chartDate = null) =>
-        evaluation with
-        {
-            Quality = 80, Price = 60, Trend = 55, TrendPhase = 2, VerdictScore = verdictScore, Verdict = verdict,
-            ChartDate = chartDate ?? new DateOnly(2026, 12, 15), MethodVersion = VerdictMethod.V2
-        };
-
     public static MoatDetails MoatDetails(int criterionScore = 7, bool partialData = false) =>
         new(MoatCriteria.Keys.ToDictionary(k => k, k => new MoatCriterion(criterionScore, $"Commentaire {k}", partialData)),
             "Faible corrélation.", new MoatValuation(42.5m, 15m, 9m, 38m),
             ["Catalyseur 1"], ["Risque 1"]);
 
+    // Same components as EvaluationRow.
     public static StockEvaluation Evaluation(
         string isin = "XX0000000001", string name = "Alpha Industries", int score = 70,
-        MoatVerdict verdict = MoatVerdict.Go, DateOnly? date = null, bool isArchived = false,
-        MoatDetails? details = null, string? report = "# Rapport", string sector = "Industrial") =>
+        MoatVerdict verdict = MoatVerdict.BuyPossible, DateOnly? date = null, bool isArchived = false,
+        MoatDetails? details = null, string? report = "# Rapport", string sector = "Industrial", int verdictScore = 66) =>
         new(Guid.NewGuid().ToString(), isin, "ALPH", name, "France", sector, CapSize.Mid, Envelope.PEA,
             EvaluationType.Moat, date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, 38m, "EUR",
-            "Synthèse.", isArchived, details ?? MoatDetails(), report);
+            "Synthèse.", isArchived, 80, 60, 55, 2, verdictScore, new DateOnly(2026, 12, 15), details ?? MoatDetails(), report);
 }
