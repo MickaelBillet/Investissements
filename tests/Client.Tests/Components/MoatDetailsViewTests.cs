@@ -52,32 +52,25 @@ public class MoatDetailsViewTests : BunitContext, IAsyncLifetime
     [Fact]
     public void MoatDetailsView_WithDetails_ShowsValuationCatalystsCounterThesisAndDecorrelation()
     {
-        var cut = Render<MoatDetailsView>(p => p.Add(c => c.Evaluation, TestData.Evaluation(verdict: MoatVerdict.ConditionalGo)));
+        var cut = Render<MoatDetailsView>(p => p.Add(c => c.Evaluation, TestData.Evaluation(verdict: MoatVerdict.Watch)));
 
         Assert.Contains("42.5 EUR", cut.Markup.Replace(',', '.'));
         Assert.Contains("Catalyseur 1", cut.Markup);
         Assert.Contains("Risque 1", cut.Markup);
         Assert.Contains("Faible corrélation.", cut.Markup);
-        Assert.Contains(TestData.Translate("Evaluation_Verdict_ConditionalGo"), cut.Markup);
+        Assert.Contains(TestData.Translate("Evaluation_Verdict_Watch"), cut.Markup);
     }
 
     [Fact]
-    public void MoatDetailsView_V2_ShowsTheComponentsOfTheVerdict()
+    public void MoatDetailsView_Rendered_ShowsTheComponentsOfTheVerdict()
     {
-        var cut = Render<MoatDetailsView>(p => p.Add(c => c.Evaluation, TestData.Evaluation().AsV2()));
+        var cut = Render<MoatDetailsView>(p => p.Add(c => c.Evaluation, TestData.Evaluation()));
 
         var text = cut.Find(".verdict-components").TextContent;
         foreach (var expected in new[] { "80", "60", "55 · phase 2 (hausse)", "66", "15/12/2026" })
             Assert.Contains(expected, text);
     }
 
-    [Fact]
-    public void MoatDetailsView_V1_HidesTheComponents()
-    {
-        var cut = Render<MoatDetailsView>(p => p.Add(c => c.Evaluation, TestData.Evaluation()));
-
-        Assert.Empty(cut.FindAll(".verdict-components"));
-    }
 
     [Fact]
     public void MoatDetailsView_WithoutDetails_ShowsPlaceholder()

@@ -21,14 +21,12 @@ public static class ScoreBand
         _                  => Color.Error,
     };
 
-    // The v1 verdicts stay grey: a colour would put them on the same scale as the v2 ones, which they are not.
     public static Color ColorFor(MoatVerdict verdict) => verdict switch
     {
         MoatVerdict.BuyAdvised  => Color.Success,
         MoatVerdict.BuyPossible => Color.Info,
         MoatVerdict.Watch       => Color.Warning,
-        MoatVerdict.Avoid       => Color.Error,
-        _                       => Color.Default,
+        _                       => Color.Error,
     };
 
     /// <summary>Colour of a criterion bar: the criterion scale (0–10) mapped on the same bands as the total.</summary>
@@ -36,11 +34,6 @@ public static class ScoreBand
         ColorFor(score * MoatCriteria.ScoreMax / MoatCriteria.CriterionMax);
 
     public static string VerdictKey(MoatVerdict verdict) => $"Evaluation_Verdict_{verdict}";
-
-    public static string MethodKey(string methodVersion) => $"Evaluation_Method_{methodVersion}";
-
-    /// <summary>A component of the verdict, or a dash when the evaluation has none (v1).</summary>
-    public static string Display(int? value) => value?.ToString() ?? "—";
 
     public static string StatusKey(EvaluationStatus status) => $"Evaluation_Status_{status}";
 

@@ -23,10 +23,6 @@ public class ScoreBandTests
     [InlineData(MoatVerdict.BuyPossible, Color.Info)]
     [InlineData(MoatVerdict.Watch, Color.Warning)]
     [InlineData(MoatVerdict.Avoid, Color.Error)]
-    [InlineData(MoatVerdict.Go, Color.Default)]
-    [InlineData(MoatVerdict.ConditionalGo, Color.Default)]
-    [InlineData(MoatVerdict.Neutral, Color.Default)]
-    [InlineData(MoatVerdict.NoGo, Color.Default)]
     public void ColorFor_Verdict_ReturnsVerdictColor(MoatVerdict verdict, Color expected)
         => Assert.Equal(expected, ScoreBand.ColorFor(verdict));
 

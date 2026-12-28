@@ -125,25 +125,22 @@ internal static class StockEvaluationValidator
             Currency      : string.IsNullOrWhiteSpace(input.Currency) ? null : input.Currency.Trim(),
             Summary       : summary,
             IsArchived    : false,
+            // Any missing component was reported above and thrown: every value is set here.
+            Quality       : input.Quality!.Value,
+            Price         : input.Price!.Value,
+            Trend         : input.Trend!.Value,
+            TrendPhase    : input.TrendPhase!.Value,
+            VerdictScore  : conclusion.VerdictScore!.Value,
+            ChartDate     : conclusion.ChartDate!.Value,
             Details       : details,
-            ReportMarkdown: report,
-            Quality       : input.Quality,
-            Price         : input.Price,
-            Trend         : input.Trend,
-            TrendPhase    : input.TrendPhase,
-            VerdictScore  : conclusion.VerdictScore,
-            ChartDate     : conclusion.ChartDate,
-            MethodVersion : VerdictMethod.V2);
+            ReportMarkdown: report);
     }
 
-    // The v2 part: Q, P, T, the score they give and the verdict it gives. Each consistency check runs only when its
+    // The conclusion: Q, P, T, the score they give and the verdict it gives. Each consistency check runs only when its
     // own inputs are valid, so that one wrong value is reported once and not again through what derives from it.
     private static (MoatVerdict Verdict, int? VerdictScore, DateOnly? ChartDate) ValidateConclusion(
         StockEvaluationInput input, int? moatScore, DateOnly today, List<string> errors)
     {
-        if (!string.Equals(input.MethodVersion?.Trim(), VerdictMethod.V2, StringComparison.OrdinalIgnoreCase))
-            errors.Add($"« methodVersion » vaut « {input.MethodVersion} » : seule la méthode {VerdictMethod.V2} est acceptée pour une nouvelle évaluation.");
-
         var verdict      = ParseVerdict(input.Verdict, errors);
         var quality      = CheckRange(input.Quality, "quality", 0, VerdictMethod.ScoreMax, errors);
         var price        = CheckPrice(input.Price, errors);
@@ -205,11 +202,11 @@ internal static class StockEvaluationValidator
 
     private static MoatVerdict? ParseVerdict(string? value, List<string> errors)
     {
-        foreach (var verdict in VerdictMethod.Verdicts)
+        foreach (var verdict in Enum.GetValues<MoatVerdict>())
             if (string.Equals(verdict.ToString(), value?.Trim(), StringComparison.OrdinalIgnoreCase))
                 return verdict;
 
-        errors.Add($"« verdict » vaut « {value} » : valeurs acceptées {string.Join(", ", VerdictMethod.Verdicts)}.");
+        errors.Add($"« verdict » vaut « {value} » : valeurs acceptées {string.Join(", ", Enum.GetNames<MoatVerdict>())}.");
         return null;
     }
 
@@ -265,7 +262,7 @@ internal static class StockEvaluationValidator
 
     private static TEnum ParseEnum<TEnum>(string? value, string field, List<string> errors) where TEnum : struct, Enum
     {
-        // Matched against the names only: Enum.TryParse would also accept "1" or "Go, NoGo".
+        // Matched against the names only: Enum.TryParse would also accept "1" or "Watch, Avoid".
         var name = Enum.GetNames<TEnum>().FirstOrDefault(n => string.Equals(n, value?.Trim(), StringComparison.OrdinalIgnoreCase));
         if (name is not null)
             return Enum.Parse<TEnum>(name);

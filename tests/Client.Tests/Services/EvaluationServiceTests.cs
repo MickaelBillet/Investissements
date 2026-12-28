@@ -29,12 +29,12 @@ public class EvaluationServiceTests
     [Fact]
     public async Task GetRankingAsync_WhenOk_DeserializesRowsWithEnumNames()
     {
-        var (service, handler) = Create(HttpStatusCode.OK, new[] { TestData.EvaluationRow(verdict: MoatVerdict.ConditionalGo) });
+        var (service, handler) = Create(HttpStatusCode.OK, new[] { TestData.EvaluationRow(verdict: MoatVerdict.Watch) });
 
         var rows = await service.GetRankingAsync();
 
         Assert.Equal("/api/evaluations", handler.Request!.RequestUri!.AbsolutePath);
-        Assert.Equal(MoatVerdict.ConditionalGo, Assert.Single(rows).Verdict);
+        Assert.Equal(MoatVerdict.Watch, Assert.Single(rows).Verdict);
     }
 
     [Fact]

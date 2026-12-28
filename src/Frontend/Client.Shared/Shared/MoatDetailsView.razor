@@ -5,29 +5,26 @@
 <MudStack Spacing="2">
     <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
         <MoatScoreChip Score="@Evaluation.Score" ScoreMax="@Evaluation.ScoreMax" />
-        <VerdictChip Verdict="@Evaluation.Verdict" MethodVersion="@Evaluation.MethodVersion" />
+        <VerdictChip Verdict="@Evaluation.Verdict" />
         <MudText Typo="Typo.body2" Style="color:#787774;">
             @string.Format(L.Translate("Evaluation_EvaluatedOn"), Evaluation.EvaluationDate.ToString("dd/MM/yyyy"))
         </MudText>
     </MudStack>
-    @if (!VerdictMethod.IsLegacy(Evaluation.MethodVersion))
-    {
-        <MudSimpleTable Dense="true" Elevation="0" Class="verdict-components" Style="border:1px solid #E9E9E7;">
-            <tbody>
-                @ComponentRow("Evaluation_Quality", ScoreBand.Display(Evaluation.Quality))
-                @ComponentRow("Evaluation_PriceScore", ScoreBand.Display(Evaluation.Price))
-                @ComponentRow("Evaluation_Trend", TrendText)
-                <tr>
-                    <td style="color:#787774;">@L.Translate("Evaluation_VerdictScore")</td>
-                    <td style="text-align:right;font-weight:600;">@ScoreBand.Display(Evaluation.VerdictScore)</td>
-                </tr>
-                <tr>
-                    <td style="color:#787774;">@L.Translate("Evaluation_ChartDate")</td>
-                    <td style="text-align:right;"><ChartDateLabel Date="@Evaluation.ChartDate" /></td>
-                </tr>
-            </tbody>
-        </MudSimpleTable>
-    }
+    <MudSimpleTable Dense="true" Elevation="0" Class="verdict-components" Style="border:1px solid #E9E9E7;">
+        <tbody>
+            @ComponentRow("Evaluation_Quality", Evaluation.Quality.ToString())
+            @ComponentRow("Evaluation_PriceScore", Evaluation.Price.ToString())
+            @ComponentRow("Evaluation_Trend", TrendText)
+            <tr>
+                <td style="color:#787774;">@L.Translate("Evaluation_VerdictScore")</td>
+                <td style="text-align:right;font-weight:600;">@Evaluation.VerdictScore</td>
+            </tr>
+            <tr>
+                <td style="color:#787774;">@L.Translate("Evaluation_ChartDate")</td>
+                <td style="text-align:right;"><ChartDateLabel Date="@Evaluation.ChartDate" /></td>
+            </tr>
+        </tbody>
+    </MudSimpleTable>
     <MudText Typo="Typo.body1">@Evaluation.Summary</MudText>
 
     <MudTabs Elevation="0" Rounded="true">
@@ -105,9 +102,10 @@
     private string? WithCurrency(decimal? value) =>
         value is { } v ? $"{v:0.##} {Evaluation.Currency}".TrimEnd() : null;
 
+    // A phase typed by hand outside 1–4 has no label: the score is shown alone.
     private string TrendText => Evaluation.TrendPhase is >= VerdictMethod.FirstTrendPhase and <= VerdictMethod.LastTrendPhase
-        ? $"{ScoreBand.Display(Evaluation.Trend)} · {L.Translate($"Evaluation_TrendPhase_{Evaluation.TrendPhase}")}"
-        : ScoreBand.Display(Evaluation.Trend);
+        ? $"{Evaluation.Trend} · {L.Translate($"Evaluation_TrendPhase_{Evaluation.TrendPhase}")}"
+        : Evaluation.Trend.ToString();
 
     private RenderFragment ComponentRow(string labelKey, string value) => __builder =>
     {

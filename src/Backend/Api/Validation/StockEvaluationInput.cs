@@ -30,8 +30,7 @@ public sealed record StockEvaluationInput(
     int? Trend = null,
     int? TrendPhase = null,
     int? VerdictScore = null,
-    string? ChartDate = null,
-    string? MethodVersion = null
+    string? ChartDate = null
 );
 
 /// <summary>The <c>details</c> argument: the structure of <c>DetailsJson</c>, report included.</summary>

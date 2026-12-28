@@ -118,7 +118,7 @@ public class McpHandlerTests
     [Theory]
     [InlineData("save_stock_evaluation")]
     [InlineData("get_stock_evaluations")]
-    public async Task HandleAsync_ToolsList_AnnouncesTheV2VerdictsFirst(string toolName)
+    public async Task HandleAsync_ToolsList_AnnouncesTheVerdicts(string toolName)
     {
         var response = await CreateHandler().HandleAsync(Request("tools/list"), default);
 
@@ -127,10 +127,7 @@ public class McpHandlerTests
         var values = schema.GetProperty("properties").GetProperty("verdict").GetProperty("enum")
             .EnumerateArray().Select(v => v.GetString());
 
-        // Reading still accepts the v1 verdicts; saving does not.
-        string[] v2 = ["BuyAdvised", "BuyPossible", "Watch", "Avoid"];
-        string[] expected = toolName == "get_stock_evaluations" ? [.. v2, "Go", "ConditionalGo", "Neutral", "NoGo"] : v2;
-        Assert.Equal(expected, values);
+        Assert.Equal(["BuyAdvised", "BuyPossible", "Watch", "Avoid"], values);
     }
 
     [Fact]
@@ -363,7 +360,7 @@ public class McpHandlerTests
     private static StockEvaluation SavedEvaluation() => new(
         "id-1", "GB00BD3VFW73", "CTEC", "Convatec Group plc", "Royaume-Uni", "Healthcare", CapSize.Large, Envelope.CTO,
         EvaluationType.Moat, new DateOnly(2026, 12, 12), 46, 90, MoatVerdict.Watch, 215m, "GBX", "Résumé", false,
-        Quality: 51, Price: 40, Trend: 50, TrendPhase: 2, VerdictScore: 47, ChartDate: new DateOnly(2026, 12, 10), MethodVersion: "v2");
+        Quality: 51, Price: 40, Trend: 50, TrendPhase: 2, VerdictScore: 47, ChartDate: new DateOnly(2026, 12, 10));
 
     [Fact]
     public async Task HandleAsync_SaveStockEvaluation_PassesArgumentsAndReturnsSavedSummary()
@@ -382,7 +379,9 @@ public class McpHandlerTests
             {
                 isin = "GB00BD3VFW73", name = "Convatec Group plc", capSize = "Large", envelope = "CTO", type = "Moat",
                 score = 46, verdict = "Watch", summary = "Résumé",
-                quality = 51, price = 40, trend = 50, trendPhase = 2, verdictScore = 47, chartDate = "2026-12-10", methodVersion = "v2",
+                quality = 51, price = 40, trend = 50, trendPhase = 2, verdictScore = 47, chartDate = "2026-12-10",
+                // An older version of the skill still sends it: the argument is ignored, not refused.
+                methodVersion = "v2",
                 details = new { criteria = new { switchingCost = new { score = 8, comment = "c", partialData = false } }, reportMarkdown = "# R" }
             }
         }), default);
@@ -394,13 +393,12 @@ public class McpHandlerTests
         Assert.Equal("Watch", saved.RootElement.GetProperty("verdict").GetString());
         Assert.Equal(47, saved.RootElement.GetProperty("verdictScore").GetInt32());
         Assert.Equal("2026-12-10", saved.RootElement.GetProperty("chartDate").GetString());
-        Assert.Equal("v2", saved.RootElement.GetProperty("methodVersion").GetString());
+        Assert.False(saved.RootElement.TryGetProperty("methodVersion", out _));
         Assert.NotNull(received);
         Assert.Equal("GB00BD3VFW73", received!.Isin);
         Assert.Equal(46, received.Score);
         Assert.Equal((51, 40, 50, 2, 47), (received.Quality, received.Price, received.Trend, received.TrendPhase, received.VerdictScore));
         Assert.Equal("2026-12-10", received.ChartDate);
-        Assert.Equal("v2", received.MethodVersion);
         Assert.Equal(8, received.Details!.Criteria!["switchingCost"]!.Score);
         Assert.Equal("# R", received.Details.ReportMarkdown);
     }
@@ -484,12 +482,13 @@ public class McpHandlerTests
         var response = await handler.HandleAsync(Request("tools/call", new
         {
             name = "get_stock_evaluations",
-            arguments = new { verdict = "buyadvised", methodVersion = "V2", inPortfolio = false, includeDetails = true }
+            // methodVersion no longer filters anything: an older client that still sends it gets the whole ranking.
+            arguments = new { verdict = "buyadvised", methodVersion = "v1", inPortfolio = false, includeDetails = true }
         }), default);
 
         AssertSuccessResult<McpToolsCallResult>(response);
         evaluations.Verify(s => s.GetRankingAsync(
-            new EvaluationRankingFilter(MoatVerdict.BuyAdvised, false, null, "v2"), true, It.IsAny<CancellationToken>()), Times.Once);
+            new EvaluationRankingFilter(MoatVerdict.BuyAdvised, false, null), true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -502,7 +501,7 @@ public class McpHandlerTests
         var handler  = CreateHandler(evaluations: evaluations);
         await handler.HandleAsync(Request("tools/call", new { name = "get_stock_evaluations" }), default);
 
-        evaluations.Verify(s => s.GetRankingAsync(new EvaluationRankingFilter(null, null, null, null), false, It.IsAny<CancellationToken>()), Times.Once);
+        evaluations.Verify(s => s.GetRankingAsync(new EvaluationRankingFilter(null, null, null), false, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -537,18 +536,7 @@ public class McpHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_GetStockEvaluations_WithUnknownMethodVersion_ReturnsInvalidParamsError()
-    {
-        var handler  = CreateHandler();
-        var response = await handler.HandleAsync(
-            Request("tools/call", new { name = "get_stock_evaluations", arguments = new { methodVersion = "v3" } }), default);
-
-        Assert.NotNull(response.Error);
-        Assert.Equal(JsonRpcErrors.InvalidParams, response.Error!.Code);
-    }
-
-    [Fact]
-    public async Task HandleAsync_ToolsList_SaveEvaluationAnnouncesTheV2VerdictsAndRequiresItsFields()
+    public async Task HandleAsync_ToolsList_SaveEvaluationAnnouncesTheVerdictsAndRequiresItsFields()
     {
         var response = await CreateHandler().HandleAsync(Request("tools/list"), default);
         var tool     = AssertSuccessResult<McpToolsListResult>(response).Tools.Single(t => t.Name == "save_stock_evaluation");
@@ -557,11 +545,12 @@ public class McpHandlerTests
         Assert.Equal(["BuyAdvised", "BuyPossible", "Watch", "Avoid"],
             schema.GetProperty("properties").GetProperty("verdict").GetProperty("enum").EnumerateArray().Select(v => v.GetString()));
         var required = schema.GetProperty("required").EnumerateArray().Select(v => v.GetString()).ToList();
-        foreach (var field in new[] { "quality", "price", "trend", "trendPhase", "verdictScore", "chartDate", "methodVersion" })
+        foreach (var field in new[] { "quality", "price", "trend", "trendPhase", "verdictScore", "chartDate" })
         {
             Assert.Contains(field, required);
             Assert.True(schema.GetProperty("properties").TryGetProperty(field, out _));
         }
+        Assert.False(schema.GetProperty("properties").TryGetProperty("methodVersion", out _));
     }
 
     // --- unknown method ---

@@ -58,8 +58,8 @@ else
                             <tr>
                                 <td>@evaluation.EvaluationDate.ToString("dd/MM/yyyy")</td>
                                 <td>@evaluation.Score/@evaluation.ScoreMax</td>
-                                <td>@ScoreBand.Display(evaluation.VerdictScore)</td>
-                                <td><VerdictChip Verdict="@evaluation.Verdict" MethodVersion="@evaluation.MethodVersion" /></td>
+                                <td>@evaluation.VerdictScore</td>
+                                <td><VerdictChip Verdict="@evaluation.Verdict" /></td>
                             </tr>
                         }
                     </tbody>

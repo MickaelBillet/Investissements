@@ -21,7 +21,8 @@ public class StockEvaluationsFunctionTests
 
     private static StockEvaluation Evaluation() => new(
         "id", Isin, "CTEC", "Convatec", "Royaume-Uni", "Healthcare", CapSize.Large, Envelope.CTO, EvaluationType.Moat,
-        new DateOnly(2026, 12, 12), 46, 90, MoatVerdict.NoGo, null, null, "Résumé", false);
+        new DateOnly(2026, 12, 12), 46, 90, MoatVerdict.Avoid, null, null, "Résumé", false,
+        51, 40, 50, 2, 47, new DateOnly(2026, 12, 10));
 
     // --- GET /api/evaluations ---
 

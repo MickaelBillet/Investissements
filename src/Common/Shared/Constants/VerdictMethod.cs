@@ -3,17 +3,11 @@ using InvestissementsDashboard.Shared.Models.Evaluations;
 namespace InvestissementsDashboard.Shared.Constants;
 
 /// <summary>
-/// Rules of the v2 verdict: a score out of 100 made of quality (Q), price (P) and trend (T), and a veto in Weinstein
+/// Rules of the verdict: a score out of 100 made of quality (Q), price (P) and trend (T), and a veto in Weinstein
 /// phase 4. Shared by the Api, which checks them, the MCP schema, which announces them, and the dashboard.
 /// </summary>
 public static class VerdictMethod
 {
-    /// <summary>Verdict drawn from the moat score alone. Rows written before v2 have an empty cell, read as v1.</summary>
-    public const string V1 = "v1";
-    public const string V2 = "v2";
-
-    public static readonly IReadOnlyList<string> Versions = [V1, V2];
-
     /// <summary>Highest value of Q, P, T and of the verdict score.</summary>
     public const int ScoreMax = 100;
 
@@ -40,10 +34,6 @@ public static class VerdictMethod
     /// <summary>The price component moves in steps, one per band of gap between the price and the entry price.</summary>
     public static readonly IReadOnlyList<int> PriceValues = [100, 80, 60, 40, 20, 0];
 
-    /// <summary>Verdicts a new evaluation may carry.</summary>
-    public static readonly IReadOnlyList<MoatVerdict> Verdicts =
-        [MoatVerdict.BuyAdvised, MoatVerdict.BuyPossible, MoatVerdict.Watch, MoatVerdict.Avoid];
-
     /// <summary>The moat score, out of <see cref="MoatCriteria.ScoreMax"/>, brought to 100.</summary>
     public static int ComputeQuality(int moatScore) => Round((decimal)moatScore * ScoreMax / MoatCriteria.ScoreMax);
 
@@ -58,9 +48,6 @@ public static class VerdictMethod
         >= WatchThreshold                   => MoatVerdict.Watch,
         _                                   => MoatVerdict.Avoid,
     };
-
-    public static bool IsLegacy(string? methodVersion)
-        => !string.Equals(methodVersion, V2, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsChartStale(DateOnly chartDate, DateOnly today)
         => today.DayNumber - chartDate.DayNumber > ChartMaxAgeDays;

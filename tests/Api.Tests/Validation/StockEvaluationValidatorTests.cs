@@ -35,7 +35,7 @@ public class StockEvaluationValidatorTests
                 CounterThesis: ["Concurrence"],
                 ReportMarkdown: report),
             Quality: quality, Price: 40, Trend: 50, TrendPhase: 2, VerdictScore: verdictScore,
-            ChartDate: "2026-12-10", MethodVersion: "v2");
+            ChartDate: "2026-12-10");
     }
 
     internal static Dictionary<string, MoatCriterionInput?> AllCriteria(int score)
@@ -123,7 +123,6 @@ public class StockEvaluationValidatorTests
         Assert.Equal(2, evaluation.TrendPhase);
         Assert.Equal(47, evaluation.VerdictScore);
         Assert.Equal(new DateOnly(2026, 12, 10), evaluation.ChartDate);
-        Assert.Equal("v2", evaluation.MethodVersion);
     }
 
     // Q = 80 for a moat score of 72/90, P = 60, T = 60: 28 + 21 + 18 = 67.
@@ -199,13 +198,10 @@ public class StockEvaluationValidatorTests
         => Assert.Contains("« BuyPossible » attendu", Assert.Single(Refused(Conclusion(verdict: verdict)).Errors));
 
     [Theory]
-    [InlineData("Go")]
-    [InlineData("ConditionalGo")]
-    [InlineData("Neutral")]
     [InlineData("NoGo")]
     [InlineData("Maybe")]
     [InlineData(null)]
-    public void Validate_VerdictOutsideV2_ReportsOnlyTheVerdict(string? verdict)
+    public void Validate_UnknownVerdict_ReportsOnlyTheVerdict(string? verdict)
         => Assert.Contains("« verdict »", Assert.Single(Refused(ValidInput() with { Verdict = verdict }).Errors));
 
     [Theory]
@@ -247,23 +243,16 @@ public class StockEvaluationValidatorTests
         Assert.Contains(reason, error);
     }
 
-    [Theory]
-    [InlineData("v1")]
-    [InlineData("v3")]
-    [InlineData(null)]
-    public void Validate_MethodOtherThanV2_IsRefused(string? version)
-        => Assert.Contains("« methodVersion »", Assert.Single(Refused(ValidInput() with { MethodVersion = version }).Errors));
-
     [Fact]
-    public void Validate_FormerV1Call_ListsEveryMissingField()
+    public void Validate_FormerMethodCall_ListsEveryMissingField()
     {
         var errors = Refused(ValidInput() with
         {
             Verdict = "Go", Quality = null, Price = null, Trend = null, TrendPhase = null, VerdictScore = null,
-            ChartDate = null, MethodVersion = null
+            ChartDate = null
         }).Errors;
 
-        Assert.Equal(8, errors.Count);
+        Assert.Equal(7, errors.Count);
     }
 
     [Theory]

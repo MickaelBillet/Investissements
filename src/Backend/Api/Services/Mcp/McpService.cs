@@ -126,8 +126,7 @@ internal sealed class McpService : IMcpService
                         new EvaluationRankingFilter(
                             Verdict    : GetOptionalVerdict(arguments),
                             InPortfolio: GetOptionalBool(arguments, "inPortfolio"),
-                            InWatchlist: GetOptionalBool(arguments, "inWatchlist"),
-                            MethodVersion: GetOptionalMethodVersion(arguments)),
+                            InWatchlist: GetOptionalBool(arguments, "inWatchlist")),
                         includeDetails: GetOptionalBool(arguments, "includeDetails") ?? false,
                         ct)),
 
@@ -194,8 +193,7 @@ internal sealed class McpService : IMcpService
                 saved.TrendPhase,
                 saved.VerdictScore,
                 saved.Verdict,
-                saved.ChartDate,
-                saved.MethodVersion
+                saved.ChartDate
             }))]);
         }
         catch (StockEvaluationValidationException ex)
@@ -217,15 +215,6 @@ internal sealed class McpService : IMcpService
         return name is not null
             ? Enum.Parse<MoatVerdict>(name)
             : throw new ArgumentException($"Invalid argument 'verdict': expected {string.Join(" or ", Enum.GetNames<MoatVerdict>())}.");
-    }
-
-    private static string? GetOptionalMethodVersion(JsonElement? args)
-    {
-        if (args is not { } el || !el.TryGetProperty("methodVersion", out var prop) || prop.ValueKind == JsonValueKind.Null)
-            return null;
-        var value = prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;
-        return VerdictMethod.Versions.FirstOrDefault(v => string.Equals(v, value, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException($"Invalid argument 'methodVersion': expected {string.Join(" or ", VerdictMethod.Versions)}.");
     }
 
     private static bool? GetOptionalBool(JsonElement? args, string key)

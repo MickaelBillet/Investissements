@@ -22,7 +22,7 @@ public class StockEvaluationServiceTests
     [
         "EvaluationId", "Isin", "Ticker", "Name", "Country", "Sector", "CapSize", "Envelope", "Type", "EvaluationDate",
         "Score", "ScoreMax", "EntryPrice", "Currency", "Summary", "DetailsJson", "IsArchived", "ReportMarkdown",
-        "Quality", "Price", "Trend", "TrendPhase", "Verdict", "ChartDate", "MethodVersion"
+        "Quality", "Price", "Trend", "TrendPhase", "Verdict", "ChartDate"
     ];
 
     private const string DetailsJson =
@@ -48,16 +48,20 @@ public class StockEvaluationServiceTests
         _sheets.Object, _assets.Object, _watchlist.Object, new MemoryCache(new MemoryCacheOptions()), _time,
         NullLogger<StockEvaluationService>.Instance);
 
+    // Q 80, P 60 and T 55 give a verdict score of 66.
     private static IReadOnlyList<object> Row(
         string isin, string date, int score,
-        string name = "Convatec Group plc", string verdict = "NoGo", object? archived = null,
-        string detailsJson = "", string report = "", string type = "Moat", string id = "id", string envelope = "CTO")
+        string name = "Convatec Group plc", string verdict = "BuyPossible", object? archived = null,
+        string detailsJson = "", string report = "", string type = "Moat", string id = "id", string envelope = "CTO",
+        int trend = 55)
         => [id, isin, "TCK", name, "Royaume-Uni", "Healthcare", "Large", envelope, type, date,
-            (long)score, 90L, 215.5, "GBX", "Résumé", detailsJson, archived ?? false, report, "", "", "", "", verdict];
+            (long)score, 90L, 215.5, "GBX", "Résumé", detailsJson, archived ?? false, report,
+            80L, 60L, (long)trend, 2L, verdict, "2026-12-10"];
 
-    // The sheet API leaves out trailing empty cells: a v1 row stops at its verdict (23 cells).
-    private static IReadOnlyList<object> RowV2(string isin, string date, int score, int trend = 55, string verdict = "BuyPossible")
-        => [.. Row(isin, date, score).Take(18), 80L, 60L, (long)trend, 2L, verdict, "2026-12-10", "v2"];
+    // A row of the former method: no verdict components, and a verdict that no longer exists. The sheet API leaves
+    // out trailing empty cells, so it stops at its verdict.
+    private static IReadOnlyList<object> FormerMethodRow(string isin, string date, int score)
+        => [.. Row(isin, date, score).Take(18), "", "", "", "", "NoGo"];
 
     private void SheetContains(params IReadOnlyList<object>[] rows)
     {
@@ -146,56 +150,47 @@ public class StockEvaluationServiceTests
     }
 
     [Fact]
-    public async Task GetRankingAsync_MixedMethods_SortsByVerdictScoreThenScoreWithV1Last()
+    public async Task GetRankingAsync_SortsByVerdictScoreThenScore()
     {
         const string apple = "US0378331005";
         SheetContains(
             Row(Convatec, "2026-12-14", 90),
-            RowV2(Porr, "2026-12-01", 60, trend: 43),
-            RowV2(Essilor, "2026-12-01", 70, trend: 43),
-            RowV2(apple, "2026-12-01", 50, trend: 100));
+            Row(Porr, "2026-12-01", 60, trend: 43),
+            Row(Essilor, "2026-12-01", 70, trend: 43),
+            Row(apple, "2026-12-01", 50, trend: 100));
 
         var ranking = await CreateService().GetRankingAsync();
 
-        Assert.Equal([apple, Essilor, Porr, Convatec], ranking.Select(r => r.Isin));
+        // Verdict scores: apple 79, Convatec 66, Essilor and Porr 62.
+        Assert.Equal([apple, Convatec, Essilor, Porr], ranking.Select(r => r.Isin));
     }
 
     [Fact]
-    public async Task GetRankingAsync_V2Row_ReturnsItsFieldsAndTheComputedScore()
+    public async Task GetRankingAsync_Row_ReturnsItsComponentsAndTheComputedScore()
     {
-        SheetContains(RowV2(Porr, "2026-12-12", 72));
+        SheetContains(Row(Porr, "2026-12-12", 72));
 
         var row = Assert.Single(await CreateService().GetRankingAsync());
 
         Assert.Equal((80, 60, 55, 2, 66), (row.Quality, row.Price, row.Trend, row.TrendPhase, row.VerdictScore));
         Assert.Equal(new DateOnly(2026, 12, 10), row.ChartDate);
-        Assert.Equal("v2", row.MethodVersion);
         Assert.Equal(MoatVerdict.BuyPossible, row.Verdict);
     }
 
     [Fact]
-    public async Task GetRankingAsync_RowWithoutTheV2Values_IsReadAsV1()
+    public async Task GetRankingAsync_FormerMethodRow_IsSkipped()
     {
-        SheetContains(Row(Convatec, "2026-12-12", 46));
+        SheetContains(FormerMethodRow(Convatec, "2026-12-12", 46), Row(Porr, "2026-12-12", 72));
 
-        var row = Assert.Single(await CreateService().GetRankingAsync());
-
-        Assert.Equal("v1", row.MethodVersion);
-        Assert.Null(row.VerdictScore);
-        Assert.Null(row.ChartDate);
-        Assert.Equal(MoatVerdict.NoGo, row.Verdict);
+        Assert.Equal(Porr, Assert.Single(await CreateService().GetRankingAsync()).Isin);
     }
 
-    [Theory]
-    [InlineData("v1", Convatec)]
-    [InlineData("v2", Porr)]
-    public async Task GetRankingAsync_MethodFilter_KeepsThatMethod(string method, string expectedIsin)
+    [Fact]
+    public async Task GetRankingAsync_RowWithoutChartDate_IsSkipped()
     {
-        SheetContains(Row(Convatec, "2026-12-12", 46), RowV2(Porr, "2026-12-12", 72));
+        SheetContains([.. Row(Convatec, "2026-12-12", 46).Take(23)], Row(Porr, "2026-12-12", 72));
 
-        var ranking = await CreateService().GetRankingAsync(new EvaluationRankingFilter(MethodVersion: method));
-
-        Assert.Equal(expectedIsin, Assert.Single(ranking).Isin);
+        Assert.Equal(Porr, Assert.Single(await CreateService().GetRankingAsync()).Isin);
     }
 
     [Fact]
@@ -229,25 +224,25 @@ public class StockEvaluationServiceTests
     public async Task GetRankingAsync_Filters_AreCombined()
     {
         SheetContains(
-            Row(Convatec, "2026-12-12", 46, verdict: "NoGo"),
-            Row(Porr, "2026-12-12", 70, verdict: "Go"),
-            Row(Essilor, "2026-12-12", 66, verdict: "Go"));
+            Row(Convatec, "2026-12-12", 46, verdict: "Avoid"),
+            Row(Porr, "2026-12-12", 70, verdict: "BuyAdvised"),
+            Row(Essilor, "2026-12-12", 66, verdict: "BuyAdvised"));
         _assets.Setup(a => a.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Asset(Essilor, 500m)]);
 
-        var ranking = await CreateService().GetRankingAsync(new EvaluationRankingFilter(MoatVerdict.Go, InPortfolio: false));
+        var ranking = await CreateService().GetRankingAsync(new EvaluationRankingFilter(MoatVerdict.BuyAdvised, InPortfolio: false));
 
         Assert.Equal(Porr, Assert.Single(ranking).Isin);
     }
 
     [Theory]
-    [InlineData(MoatVerdict.ConditionalGo, Convatec)]
-    [InlineData(MoatVerdict.Neutral, Porr)]
+    [InlineData(MoatVerdict.BuyPossible, Convatec)]
+    [InlineData(MoatVerdict.Watch, Porr)]
     public async Task GetRankingAsync_IntermediateVerdicts_AreReadAndFiltered(MoatVerdict verdict, string expectedIsin)
     {
         SheetContains(
-            Row(Convatec, "2026-12-12", 70, verdict: "ConditionalGo"),
-            Row(Porr, "2026-12-12", 66, verdict: "Neutral"),
-            Row(Essilor, "2026-12-12", 66, verdict: "Go"));
+            Row(Convatec, "2026-12-12", 70, verdict: "BuyPossible"),
+            Row(Porr, "2026-12-12", 66, verdict: "Watch"),
+            Row(Essilor, "2026-12-12", 66, verdict: "BuyAdvised"));
 
         var row = Assert.Single(await CreateService().GetRankingAsync(new EvaluationRankingFilter(verdict)));
 
@@ -344,7 +339,7 @@ public class StockEvaluationServiceTests
     // --- SaveAsync ---
 
     [Fact]
-    public async Task SaveAsync_ValidInput_AppendsTwentyFiveCellsWithTodayAsDate()
+    public async Task SaveAsync_ValidInput_AppendsTwentyFourCellsWithTodayAsDate()
     {
         SheetContains();
         IReadOnlyList<object>? appended = null;
@@ -355,7 +350,7 @@ public class StockEvaluationServiceTests
         var saved = await CreateService().SaveAsync(StockEvaluationValidatorTests.ValidInput());
 
         Assert.NotNull(appended);
-        Assert.Equal(25, appended!.Count);
+        Assert.Equal(24, appended!.Count);
         Assert.Equal(saved.EvaluationId, appended[0]);
         Assert.True(Guid.TryParse(saved.EvaluationId, out _));
         Assert.Equal(Convatec, appended[1]);
@@ -369,7 +364,7 @@ public class StockEvaluationServiceTests
         Assert.DoesNotContain("Rapport", (string)appended[15]);
         Assert.Equal(false, appended[16]);
         Assert.Equal("# Rapport", appended[17]);
-        Assert.Equal([51, 40, 50, 2, "Watch", "2026-12-10", "v2"], appended.Skip(18));
+        Assert.Equal([51, 40, 50, 2, "Watch", "2026-12-10"], appended.Skip(18));
     }
 
     [Fact]
