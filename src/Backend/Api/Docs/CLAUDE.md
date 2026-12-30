@@ -298,7 +298,7 @@ Onglet `StockEvaluations` (colonnes : `CLAUDE.md` racine §6.3quater). Seul ongl
 
 ## 11. Tests (`tests/Api.Tests/`)
 
-xUnit + Moq, 298 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
+xUnit + Moq, 382 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
 - `Functions/` — `AgentConfigFunction`, `AssetsFunction`, `AuthFunction`, `McpFunction`, `SectorFunction`, `StockEvaluationsFunction`, `WatchlistFunction`, `WebSearchFunction`
 - `Mcp/` — `McpHandlerTests`
 - `Middleware/` — `DashboardAuthMiddleware`

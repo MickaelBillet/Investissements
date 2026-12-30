@@ -11,6 +11,11 @@ Visualiser un portefeuille d'investissement multi-supports (actions, obligations
 - **Portefeuille** — état du portefeuille au jour le jour : allocations par support, par type d'actif, par actif, par zone géographique.
 - **Suivi** — évolution de la performance du portefeuille dans le temps, comparée aux références LifeStrategy 40 et MSCI World et échéancier obligataire
 
+S'y ajoutent deux pages :
+
+- **Évaluations** — classement des actions évaluées (en portefeuille, en watchlist ou simplement étudiées), avec score moat, verdict, filtres, comparaison de deux ou trois actions sur un radar des critères, et une page par action avec l'historique de ses évaluations.
+- **Analyse** (application Windows uniquement) — rapport d'analyse du portefeuille produit par des agents IA.
+
 ---
 
 ## 2. Architecture technique
@@ -61,9 +66,21 @@ L'Apps Script ne fait qu'écrire (ETL + rapport hebdomadaire) ; son seul point d
 
 ### 2.3 Point notable — intégration MCP
 
-L'Api expose un endpoint `POST /api/mcp` (protocole JSON-RPC 2.0, Model Context Protocol) permettant à un assistant IA (Claude Code, Claude Desktop, Claude Web) d'interroger le portefeuille en langage naturel — 11 outils exposés (actifs, répartition par classe d'actif, historique de performance, répartition géographique, watchlist, classement des évaluations d'actions...), avec la même logique métier et les mêmes données que le dashboard. Un seul outil écrit : `save_stock_evaluation` enregistre l'évaluation d'une action produite par l'assistant (grille moat sur 90), après une validation stricte ; il est signalé comme tel au client (`readOnlyHint: false`).
+L'Api expose un endpoint `POST /api/mcp` (protocole JSON-RPC 2.0, Model Context Protocol) permettant à un assistant IA (Claude Code, Claude Desktop, Claude Web) d'interroger le portefeuille en langage naturel — 11 outils exposés (actifs, répartition par classe d'actif, historique de performance, répartition géographique, watchlist, classement des évaluations d'actions...), avec la même logique métier et les mêmes données que le dashboard. Un seul outil écrit : `save_stock_evaluation` enregistre l'évaluation d'une action produite par l'assistant, après une validation stricte ; il est signalé comme tel au client (`readOnlyHint: false`).
 
-### 2.4 Application Windows et agents IA
+### 2.4 Évaluations d'actions
+
+Chaque évaluation note la qualité de l'entreprise sur une grille moat (9 critères notés sur 10, score sur 90), puis en tire un verdict à partir d'un score sur 100 :
+
+| Composante | Poids | Mesure |
+|---|---|---|
+| **Qualité (Q)** | 35 % | Score moat ramené sur 100 |
+| **Prix (P)** | 35 % | Écart entre le cours et le prix d'entrée, par paliers de 20 |
+| **Tendance (T)** | 30 % | Analyse technique de Weinstein (phases 1 à 4) |
+
+Verdict : *Achat conseillé* à partir de 75, *Achat possible* à partir de 60, *Surveiller* à partir de 45, *À fuir pour le moment* en dessous, et toujours en phase 4 (tendance baissière). L'Api recalcule la qualité, le score et le verdict, et refuse toute évaluation incohérente. Les règles et les seuils sont définis en un seul endroit (`VerdictMethod`), partagé par l'Api, le schéma MCP et le dashboard. L'historique est conservé : une nouvelle évaluation ajoute une ligne, et retirer une action du classement l'archive sans rien supprimer.
+
+### 2.5 Application Windows et agents IA
 
 Une application MAUI Windows (`src/Frontend/Maui/`) reprend le dashboard et exécute des agents IA sur le poste du propriétaire (`src/Agents/AgentAI.Core/`, Microsoft Agent Framework et Azure AI Foundry), car ils dépassent la limite de 45 s du proxy Static Web Apps. Le workflow d'analyse lance en parallèle l'allocation, le contexte macro-économique et les répartitions, puis un agent de synthèse produit un rapport structuré, affiché dans la page Analyse.
 
