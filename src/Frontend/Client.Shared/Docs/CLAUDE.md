@@ -26,6 +26,7 @@ L'URL de l'Api est toujours fournie par l'hôte (`ClientOptions.ApiBaseUri`) —
 | UI Components | MudBlazor 9.9.0 |
 | Graphiques | Blazor-ApexCharts 7.0.0 |
 | Markdown | Markdig 1.6.0 (rapports d'évaluation, §7.14) |
+| Épinglé | `Microsoft.AspNetCore.Components.Web` 10.0.16 : MudBlazor et ApexCharts tirent la 10.0.1, dont `Microsoft.Extensions.Validation` est vulnérable (GHSA-rqwp-67g9-2w53) |
 | Tests | xUnit + bUnit 2.9.0 + Moq — projet `tests/Client.Tests/` (référence `Client.Shared`) |
 | Déploiement | via les hôtes : Azure Static Web Apps (`src/Frontend/Client/`), poste Windows (`src/Frontend/Maui/`) |
 

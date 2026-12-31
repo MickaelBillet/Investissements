@@ -11,7 +11,7 @@ Bibliothèque `net9.0` qui isole la dépendance à `Google.Apis.Sheets.v4` : l'A
 | `IGoogleSheetsClient.cs` | Contrat : `GetRangeAsync(sheetName)` (lecture), `AppendRowAsync(sheetName, values)` et `UpdateCellsAsync(sheetName, updates)` (écriture) ; `SheetCellUpdate(RowNumber, ColumnIndex, Value)` : numéro de ligne 1-based, index de colonne 0-based comme les constantes de `SheetMappers` |
 | `GoogleSheetsClient.cs` | Implémentation (singleton, `IDisposable`) enregistrée dans `src/Backend/Api/Program.cs` |
 
-`GetRangeAsync` lit `<onglet>!A:Z` avec `ValueRenderOption = UNFORMATTED_VALUE` : valeurs typées (nombres en nombres, dates en numéros de série), sans formatage de locale ni de devise — c'est ce que supposent les mappers de l'Api (`SheetMappers`, voir `src/Backend/Api/Docs/CLAUDE.md` §7). Une feuille vide donne une liste vide.
+`GetRangeAsync` lit `<onglet>!A:Z` avec `ValueRenderOption = UNFORMATTED_VALUE` : valeurs typées (nombres en nombres, dates en numéros de série ; un texte de date avec heure, ex. `2026-12-31T09:34:50`, arrive en `DateTime`, converti par la bibliothèque Google elle-même), sans formatage de locale ni de devise — c'est ce que supposent les mappers de l'Api (`SheetMappers`, voir `src/Backend/Api/Docs/CLAUDE.md` §7). Une feuille vide donne une liste vide.
 
 ## 3. Configuration
 
