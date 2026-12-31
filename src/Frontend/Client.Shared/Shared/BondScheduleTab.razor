@@ -1,0 +1,48 @@
+@inject BondScheduleViewModel ViewModel
+@inject ILocalizationService L
+@implements IDisposable
+
+<div style="height: calc(100vh - 230px);overflow-y:auto;">
+    @if (ViewModel.IsLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Style="padding:64px 0;">
+            <MudProgressCircular Indeterminate="true" Color="MudBlazor.Color.Primary" />
+        </MudStack>
+    }
+    else if (ViewModel.BondScheduleError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@ViewModel.BondScheduleError</MudAlert>
+    }
+    else
+    {
+        <MudSwitch T="bool" @bind-Value="@ViewModel.BondScheduleQuarterlyView"
+                   Label="@L.Translate("BondSchedule_QuarterlyToggle")"
+                   Color="MudBlazor.Color.Primary" Class="mb-2" />
+        <MudGrid Spacing="4" Style="height:100%;">
+            <MudItem xs="12" md="@(ViewModel.SelectedPeriodEntry is null ? 12 : 7)" Style="height:100%;">
+                <BondScheduleChart @key="@($"{ViewModel.DataVersion}:{ViewModel.BondScheduleQuarterlyView}:{ViewModel.SelectedPeriodEntry is null}")"
+                                   Items="@ViewModel.BondScheduleDisplayed"
+                                   OnPeriodClicked="@(entry => ViewModel.SelectPeriod(entry))" />
+            </MudItem>
+            @if (ViewModel.SelectedPeriodEntry is { } selected)
+            {
+                <MudItem xs="12" md="5">
+                    <BondScheduleDetailTable PeriodLabel="@selected.Label" Bonds="@ViewModel.SelectedPeriodBonds"
+                                             CapitalTotal="@selected.Amount" CouponsTotal="@selected.Coupons" Total="@selected.Total" />
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.DataChanged += OnDataChanged;
+        await ViewModel.InitializeAsync();
+    }
+
+    private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ViewModel.DataChanged -= OnDataChanged;
+}

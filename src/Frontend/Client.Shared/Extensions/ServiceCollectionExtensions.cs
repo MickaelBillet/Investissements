@@ -43,7 +43,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPanelDistributionService, PanelDistributionService>();
 
         services.AddScoped<DashboardViewModel>();
-        services.AddScoped<TrackingViewModel>();
+        services.AddScoped<PerformanceViewModel>();
+        services.AddScoped<BondScheduleViewModel>();
         services.AddScoped<LoginGateViewModel>();
         services.AddScoped<AppViewModel>();
         services.AddScoped<MainViewModel>();
@@ -54,7 +55,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<EvaluationDetailViewModel>();
         // The same instances as the pages: MainViewModel reloads what they display.
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<DashboardViewModel>());
-        services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<TrackingViewModel>());
+        services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<PerformanceViewModel>());
+        services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<BondScheduleViewModel>());
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<EvaluationsViewModel>());
 
         return services;

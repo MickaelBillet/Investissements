@@ -26,7 +26,7 @@ Le rapport hebdomadaire du lundi n'est conservé que dans la boîte mail. On veu
 | ROI capital engagé | Valeur, et ses variations S / M / YTD / 1A |
 | Répartition par classe d'actifs | Pour chaque classe : nom, valeur, poids ; total |
 
-Sont **exclus de l'historique** : le nombre d'actifs et le risque moyen (affichés dans la page, mais à leur valeur actuelle seulement, §1.6), les répartitions par type de support et par niveau de risque, et l'alerte « nouveaux actifs ».
+Sont **exclus** : le nombre d'actifs et le risque moyen (déjà affichés, à leur valeur actuelle, sur la page Portefeuille), les répartitions par type de support et par niveau de risque, et l'alerte « nouveaux actifs ».
 
 ### 1.2 Données — nouvel onglet `ReportHistory` (DEST_ID)
 Écrit **uniquement par Apps Script**, une ligne par rapport hebdomadaire envoyé, jamais modifiée. Ligne 1 = en-tête.
@@ -79,14 +79,22 @@ Extrait de l'objet `reportData` déjà construit par `rapportHebdomadaire()`, sa
 - Tests xUnit : mapping, période `null`, ligne illisible, tri, cache.
 
 ### 1.6 Client (`Client.Shared`, site et MAUI)
-- Page **« Historique »** (`/historique`, lien dans la barre de menu). En tête, le **nombre d'actifs en portefeuille** et le **risque moyen (0–4)**, à leur valeur **actuelle** : ils ne sont pas historisés et viennent des mêmes sources que les KPI du dashboard (actifs dont la valeur actuelle est positive, `PortfolioMetricsDto.AverageRisk` de `GET /api/portfolio/metrics`), sans endpoint nouveau. Puis trois sections, chacune avec une courbe dans le temps **et** un tableau (une ligne par rapport, du plus récent au plus ancien) :
+- Nouvel onglet **« Rapports »** de la page Suivi (`/suivi`), à droite de « Performance » et « Échéancier » — pas de nouvelle page ni de lien dans la barre de menu (décision du 2026-12-31). Contenu dans un composant `ReportHistoryTab.razor` ; l'onglet défile verticalement (`overflow-y:auto`, comme l'Échéancier), car ses trois sections ne tiennent pas dans la hauteur de l'écran. Trois sections, chacune avec une courbe dans le temps **et** un tableau (une ligne par rapport, du plus récent au plus ancien) :
   - **Capital net engagé** : courbe du montant ; tableau `Date | Valeur | S | M | YTD | 1A` ;
   - **ROI capital engagé** : courbe du ROI ; tableau `Date | Valeur | S | M | YTD | 1A` ;
   - **Répartition par classe d'actifs** : évolution du poids de chaque classe (aires empilées, avec bascule valeur / poids) ; tableau une ligne par rapport, une colonne par classe (valeur et poids), plus le total.
 - Une variation `null` s'affiche « — », comme dans l'e-mail ; les variations sont colorées (vert / rouge) comme dans le dashboard.
 - Une classe d'actifs absente d'un rapport (apparue ou disparue entre deux semaines) compte pour zéro dans les courbes, et « — » dans le tableau.
 - Le mode confidentialité masque les montants, comme ailleurs.
-- `ReportHistoryViewModel` (`IRefreshableViewModel`), tests bUnit des composants et tests du ViewModel.
+- **Un ViewModel par onglet** (décision du 2026-12-31) : `ReportHistoryViewModel` (`IRefreshableViewModel`, rechargé par la synchro manuelle comme les autres), chargé à la première ouverture de l'onglet (`MudTabs` ne rend que l'onglet actif) et pas rechargé quand on y revient (ViewModel scoped). Tests bUnit des composants et tests du ViewModel.
+
+**Étape préalable — découpage de la page Suivi (refactoring, sans nouvelle fonctionnalité)**, livrée dans sa propre PR avant F1 :
+
+- `TrackingViewModel` est remplacé par `PerformanceViewModel` (séries base 100, `HistoryError`) et `BondScheduleViewModel` (échéancier, bascule trimestre/année, période sélectionnée, `BondScheduleError`), tous deux `IRefreshableViewModel`.
+- Chaque onglet devient un composant (`PerformanceTab.razor`, `BondScheduleTab.razor`) qui injecte son ViewModel ; `Tracking.razor` ne garde que les `MudTabs`.
+- Seul changement visible : chaque onglet se charge à sa première ouverture, au lieu de charger les deux à l'arrivée sur la page.
+- Les erreurs de chargement, aujourd'hui seulement affichées, sont aussi journalisées (`ILogger`), conformément à la règle « jamais de catch sans logging ».
+- `TrackingViewModelTests` est réparti entre `PerformanceViewModelTests` et `BondScheduleViewModelTests` ; `RefreshAfterSyncTests`, `ServiceCollectionExtensionsTests`, l'enregistrement dans `AddInvestissementsClient`, `Client.Shared/Docs` (CLAUDE.md §7.5 et §7.8, SPECS.md §4) et le diagramme de classes sont mis à jour.
 
 ### 1.7 Documentation à mettre à jour
 `CLAUDE.md` racine §6 (nouvel onglet, §6.3quinquies) et §4.2 ; `Docs/SPECS.md` (SRS_40, SRS_41) ; `Docs/` de `Scripts`, `Api`, `Shared` et `Client.Shared` ; diagrammes de classes `Api` et `Client.Shared` ; `Docs/Presentation.md` (le PDF se régénère).
@@ -94,7 +102,9 @@ Extrait de l'objet `reportData` déjà construit par `rapportHebdomadaire()`, sa
 ### 1.8 Décisions F1 (2026-12-30)
 1. L'alerte « nouveaux actifs » n'est pas historisée.
 2. Pas d'outil MCP `get_report_history` pour l'instant.
-3. Nombre d'actifs et risque moyen : affichés dans la page « Historique », valeur actuelle uniquement.
+3. Nombre d'actifs et risque moyen : ni historisés, ni affichés dans l'onglet « Rapports » (ils sont déjà sur la page Portefeuille) — décision du 2026-12-31.
+4. Pas de page dédiée : un onglet « Rapports » dans la page Suivi — décision du 2026-12-31.
+5. Un ViewModel par onglet de la page Suivi : `TrackingViewModel` est découpé avant F1, dans une PR de refactoring séparée — décision du 2026-12-31.
 
 ---
 
