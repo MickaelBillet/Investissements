@@ -233,6 +233,7 @@ Voir `CLAUDE.md` (racine) §5.2.4 pour le détail côté Client (écran de conne
 
 - Les cellules numériques arrivent en `double` ou `long` selon qu'elles ont une partie décimale ou non — toujours passer par `AsDecimalOrNull`/`AsDecimalOrZero`, jamais de cast direct.
 - Les dates (colonne `Snapshot.Date`) : Google Sheets convertit automatiquement un texte reconnu comme une date en valeur interne — elles reviennent en numéro de série (jours depuis 1899-12-30), typé `long` ou `double` selon le cas. `AsDate` gère les deux, avec un fallback texte pour compatibilité.
+- Texte de date avec heure (`ReportHistory.SentAt`, ex. `2026-12-31T09:34:50`) : la bibliothèque Google (Newtonsoft, analyse des dates par défaut) le convertit en `DateTime` avant qu'il n'arrive à l'Api ; une date seule (`yyyy-MM-dd`) reste du texte. Les lecteurs de dates acceptent donc aussi `DateTime`/`DateTimeOffset`, et les tests simulent ces cellules avec ce type, pas en texte.
 - Sentinel `"ND"` (Not Defined) et lignes `"Not Defined"` : même traitement que côté Apps Script historique (voir `src/Backend/Scripts/Docs/CLAUDE.md`).
 
 ---
@@ -302,7 +303,7 @@ Onglet `StockEvaluations` (colonnes : `CLAUDE.md` racine §6.3quater). Seul ongl
 
 ## 11. Tests (`tests/Api.Tests/`)
 
-xUnit + Moq, 405 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
+xUnit + Moq, 407 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
 - `Functions/` — `AgentConfigFunction`, `AssetsFunction`, `AuthFunction`, `McpFunction`, `ReportsFunction`, `SectorFunction`, `StockEvaluationsFunction`, `WatchlistFunction`, `WebSearchFunction`
 - `Mcp/` — `McpHandlerTests`
 - `Middleware/` — `DashboardAuthMiddleware`

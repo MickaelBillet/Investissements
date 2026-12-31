@@ -97,6 +97,30 @@ public class ReportHistoryServiceTests
     }
 
     [Fact]
+    public async Task GetAllAsync_SentAtParsedAsDateTimeByGoogleClient_IsRead()
+    {
+        // Google's client library turns the ISO text written by the script into a DateTime: this is what the Api receives.
+        var mock = MockSheet([new DateTime(2026, 12, 31, 9, 34, 50), "2026-12-28", Payload(50000m)]);
+
+        var entry = Assert.Single(await CreateService(mock).GetAllAsync());
+
+        Assert.Equal(new DateTime(2026, 12, 31, 9, 34, 50), entry.SentAt);
+        Assert.Equal(new DateOnly(2026, 12, 28), entry.ReportDate);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_DatesAsDateTimeOffset_AreRead()
+    {
+        var mock = MockSheet([new DateTimeOffset(2026, 12, 31, 9, 34, 50, TimeSpan.FromHours(1)),
+                              new DateTimeOffset(2026, 12, 28, 0, 0, 0, TimeSpan.FromHours(1)), Payload(50000m)]);
+
+        var entry = Assert.Single(await CreateService(mock).GetAllAsync());
+
+        Assert.Equal(new DateTime(2026, 12, 31, 9, 34, 50), entry.SentAt);
+        Assert.Equal(new DateOnly(2026, 12, 28), entry.ReportDate);
+    }
+
+    [Fact]
     public async Task GetAllAsync_DatesStoredAsSerialNumbers_AreRead()
     {
         // A cell reformatted by hand comes back as a serial number (days since 1899-12-30).
