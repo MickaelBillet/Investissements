@@ -9,7 +9,7 @@
 Visualiser un portefeuille d'investissement multi-supports (actions, obligations, épargne, immobilier, cryptomonnaies, prêts participatifs...) selon deux niveaux de lecture :
 
 - **Portefeuille** — état du portefeuille au jour le jour : allocations par support, par type d'actif, par actif, par zone géographique.
-- **Suivi** — évolution de la performance du portefeuille dans le temps, comparée aux références LifeStrategy 40 et MSCI World et échéancier obligataire
+- **Suivi** — évolution de la performance du portefeuille dans le temps, comparée aux références LifeStrategy 40 et MSCI World, échéancier obligataire, et historique des rapports hebdomadaires (capital net engagé, ROI, répartition par classe d'actifs)
 
 S'y ajoutent deux pages :
 
@@ -36,7 +36,7 @@ Google Sheets (SOURCE) — saisie manuelle quotidienne, onglet « Bilan »
 Google Sheets (DEST) — onglets « Asset » et « Snapshot », structurés comme une base de données
 ```
 
-Un rapport hebdomadaire (email HTML) est envoyé chaque lundi à 08h00, généré par le même Apps Script. (rapportHebdomadaire dans WeeklyReportService.gs)
+Un rapport hebdomadaire (email HTML) est envoyé chaque lundi à 08h00, généré par le même Apps Script. (rapportHebdomadaire dans WeeklyReportService.gs) Ses principaux chiffres sont ensuite conservés dans l'onglet `ReportHistory`, que l'Api sert à l'onglet « Rapports » de la page Suivi.
 
 **Lecture (dashboard et intégration IA)**
 

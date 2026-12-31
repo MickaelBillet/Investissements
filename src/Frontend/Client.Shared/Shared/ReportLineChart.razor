@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject ILocalizationService L
+@inject IPrivacyModeService Privacy
+@using Microsoft.Extensions.Logging
+@inject ILogger<ReportLineChart> Logger
+
+@* One weekly figure over time (net capital or ROI) in the "Rapports" tab. *@
+<div style="height:280px;">
+    @if (Points.Count == 0)
+    {
+        <MudStack Justify="Justify.Center" AlignItems="AlignItems.Center" Style="height:100%;">
+            <MudText Typo="Typo.body2" Style="color:#787774;">@L.Translate("Empty_NoData")</MudText>
+        </MudStack>
+    }
+    else
+    {
+        <ApexChart @ref="_chart" TItem="IndexedPoint" Options="_options">
+            <ApexPointSeries TItem="IndexedPoint"
+                             Items="@Points"
+                             Name="@SeriesName"
+                             SeriesType="SeriesType.Line"
+                             XValue="@(e => e.Date.ToDateTime(TimeOnly.MinValue))"
+                             YValue="@(e => e.Value)" />
+        </ApexChart>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<IndexedPoint> Points { get; set; } = [];
+    [Parameter, EditorRequired] public string SeriesName { get; set; } = "";
+    /// <summary>Amounts in euros are masked by the privacy mode; percentages are not.</summary>
+    [Parameter] public bool IsAmount { get; set; }
+    [Parameter] public string Color { get; set; } = "#2383E2";
+
+    private ApexChart<IndexedPoint>? _chart;
+
+    private const string AmountFormatter  = "function(val) { return val.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €'; }";
+    private const string HiddenFormatter  = "function(val) { return '*****'; }";
+    private const string PercentFormatter = "function(val) { return val.toFixed(2) + ' %'; }";
+
+    private readonly ApexChartOptions<IndexedPoint> _options = new()
+    {
+        Chart = new Chart
+        {
+            Background = "transparent",
+            Toolbar    = new Toolbar { Show = false },
+            Type       = ApexCharts.ChartType.Line,
+            Height     = "100%"
+        },
+        Stroke = new Stroke { Curve = Curve.Smooth, Width = 2 },
+        Markers = new Markers { Size = 3 },
+        Xaxis = new XAxis
+        {
+            Type   = XAxisType.Datetime,
+            Labels = new XAxisLabels
+            {
+                Style                 = new AxisLabelStyle { Colors = "#787774", FontSize = "12px" },
+                DatetimeUTC           = false,
+                HideOverlappingLabels = true,
+                DatetimeFormatter     = new DatetimeFormatter { Day = "dd/MM/yy" }
+            }
+        },
+        Yaxis      = [new YAxis { Labels = new YAxisLabels() }],
+        Legend     = new Legend { Show = false },
+        Grid       = new Grid { BorderColor = "#E9E9E7" },
+        DataLabels = new DataLabels { Enabled = false }
+    };
+
+    protected override void OnInitialized()
+    {
+        _options.Colors = [Color];
+        ApplyFormatter();
+        Privacy.OnChange += HandlePrivacyChanged;
+    }
+
+    private void ApplyFormatter() =>
+        _options.Yaxis![0].Labels!.Formatter = !IsAmount ? PercentFormatter : Privacy.IsHidden ? HiddenFormatter : AmountFormatter;
+
+    private async void HandlePrivacyChanged()
+    {
+        try
+        {
+            ApplyFormatter();
+            if (_chart is not null)
+                await _chart.UpdateOptionsAsync(false, false, false);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            // async void: an exception here would crash the circuit; the chart simply keeps its previous labels.
+            Logger.LogWarning(ex, "Redrawing the chart after a privacy mode change failed");
+        }
+    }
+
+    public void Dispose() => Privacy.OnChange -= HandlePrivacyChanged;
+}

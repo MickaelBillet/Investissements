@@ -12,15 +12,17 @@ internal sealed class SyncService : ISyncService
     private readonly IAssetsService _assetsService;
     private readonly ISnapshotService _snapshotService;
     private readonly IWatchlistService _watchlistService;
+    private readonly IReportHistoryService _reportHistoryService;
     private readonly ILogger<SyncService> _logger;
 
-    public SyncService(HttpClient httpClient, IConfiguration configuration, IAssetsService assetsService, ISnapshotService snapshotService, IWatchlistService watchlistService, ILogger<SyncService> logger)
+    public SyncService(HttpClient httpClient, IConfiguration configuration, IAssetsService assetsService, ISnapshotService snapshotService, IWatchlistService watchlistService, IReportHistoryService reportHistoryService, ILogger<SyncService> logger)
     {
         _httpClient      = httpClient;
         _configuration   = configuration;
         _assetsService   = assetsService;
         _snapshotService = snapshotService;
         _watchlistService = watchlistService;
+        _reportHistoryService = reportHistoryService;
         _logger          = logger;
     }
 
@@ -64,6 +66,9 @@ internal sealed class SyncService : ISyncService
             _assetsService.InvalidateCache();
             _snapshotService.InvalidateCache();
             _watchlistService.InvalidateCache();
+            // The sync never writes ReportHistory, but the user expects it to show a report sent, or a row corrected
+            // by hand, since the cached copy was taken.
+            _reportHistoryService.InvalidateCache();
 
             return new SyncResultDto(true, payload.AddedCount, null);
         }

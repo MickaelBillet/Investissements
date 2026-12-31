@@ -23,6 +23,7 @@ var host = new HostBuilder()
         services.AddScoped<ISectorService, SectorService>();
         services.AddScoped<IBondScheduleService, BondScheduleService>();
         services.AddScoped<IWatchlistService, WatchlistService>();
+        services.AddScoped<IReportHistoryService, ReportHistoryService>();
         services.AddScoped<IStockEvaluationService, StockEvaluationService>();
         services.AddScoped<IMcpService, McpService>();
         services.AddScoped<IAgentConfigService, AgentConfigService>();

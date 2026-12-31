@@ -1,0 +1,71 @@
+@inject ReportHistoryViewModel ViewModel
+@inject ILocalizationService L
+@implements IDisposable
+
+<div style="height: calc(100vh - 230px);overflow-y:auto;">
+    @if (ViewModel.IsLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Style="padding:64px 0;">
+            <MudProgressCircular Indeterminate="true" Color="MudBlazor.Color.Primary" />
+        </MudStack>
+    }
+    else if (ViewModel.Error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@ViewModel.Error</MudAlert>
+    }
+    else if (!ViewModel.HasReports)
+    {
+        <MudStack AlignItems="AlignItems.Center" Style="padding:64px 0;">
+            <MudText Typo="Typo.body2" Style="color:#787774;">@L.Translate("Reports_Empty")</MudText>
+        </MudStack>
+    }
+    else
+    {
+        <MudStack Spacing="4">
+            <MudPaper Elevation="0" Style="border:1px solid #E9E9E7;border-radius:6px;padding:16px 20px;">
+                <MudText Style="font-size:18px;font-weight:600;color:#37352F;margin-bottom:8px;">@L.Translate("Kpi_NetCapital")</MudText>
+                <ReportLineChart @key="@($"net:{ViewModel.DataVersion}")" Points="@ViewModel.NetCapitalSeries"
+                                 SeriesName="@L.Translate("Kpi_NetCapital")" IsAmount="true" Color="#2383E2" />
+                <ReportFigureTable Rows="@ViewModel.NetCapitalRows" IsAmount="true" />
+            </MudPaper>
+
+            <MudPaper Elevation="0" Style="border:1px solid #E9E9E7;border-radius:6px;padding:16px 20px;">
+                <MudText Style="font-size:18px;font-weight:600;color:#37352F;margin-bottom:8px;">@L.Translate("Kpi_RoiCapital")</MudText>
+                <ReportLineChart @key="@($"roi:{ViewModel.DataVersion}")" Points="@ViewModel.RoiSeries"
+                                 SeriesName="@L.Translate("Kpi_RoiCapital")" Color="#4DAB9A" />
+                <ReportFigureTable Rows="@ViewModel.RoiRows" />
+            </MudPaper>
+
+            <MudPaper Elevation="0" Style="border:1px solid #E9E9E7;border-radius:6px;padding:16px 20px;">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+                    <MudText Style="font-size:18px;font-weight:600;color:#37352F;">@L.Translate("Reports_AssetClasses")</MudText>
+                    <MudSwitch T="bool" @bind-Value="@ViewModel.ShowAssetClassWeights"
+                               Label="@L.Translate("Reports_ShowWeights")" Color="MudBlazor.Color.Primary" />
+                </MudStack>
+                <ReportAssetClassChart @key="@($"classes:{ViewModel.DataVersion}:{ViewModel.ShowAssetClassWeights}")"
+                                       Reports="@ViewModel.ChronologicalReports"
+                                       AssetClassNames="@ViewModel.AssetClassNames"
+                                       LabelFor="@ViewModel.AssetClassLabel"
+                                       ValueFor="@ViewModel.GetAssetClassChartValue"
+                                       ShowWeights="@ViewModel.ShowAssetClassWeights" />
+                <ReportAssetClassTable Reports="@ViewModel.Reports"
+                                       AssetClassNames="@ViewModel.AssetClassNames"
+                                       LabelFor="@ViewModel.AssetClassLabel"
+                                       Find="@ViewModel.FindAssetClass"
+                                       TotalFor="@ViewModel.GetTotal" />
+            </MudPaper>
+        </MudStack>
+    }
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.DataChanged += OnDataChanged;
+        await ViewModel.InitializeAsync();
+    }
+
+    private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ViewModel.DataChanged -= OnDataChanged;
+}

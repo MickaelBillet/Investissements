@@ -3,6 +3,7 @@ using InvestissementsDashboard.Client.Services;
 using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Models;
 using InvestissementsDashboard.Shared.Models.Evaluations;
+using InvestissementsDashboard.Shared.Models.Reports;
 using Microsoft.Extensions.DependencyInjection;
 using InvestissementsDashboard.Client.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -121,4 +122,19 @@ internal static class TestData
         new(Guid.NewGuid().ToString(), isin, "ALPH", name, "France", sector, CapSize.Mid, Envelope.PEA,
             EvaluationType.Moat, date ?? new DateOnly(2026, 12, 1), score, MoatCriteria.ScoreMax, verdict, 38m, "EUR",
             "Synthèse.", isArchived, 80, 60, 55, 2, verdictScore, new DateOnly(2026, 12, 15), details ?? MoatDetails(), report);
+
+    // Fictitious figures only: the repository is public.
+    public static WeeklyReportEntry Report(
+        DateOnly? date = null,
+        decimal netCapital = 50000m,
+        decimal? roi = 8.5m,
+        ReportVariation? weekly = null,
+        ReportVariation? yearly = null,
+        params ReportAssetClass[] assetClasses)
+    {
+        var reportDate = date ?? new DateOnly(2026, 12, 28);
+        return new(reportDate.ToDateTime(new TimeOnly(8, 0)), reportDate, netCapital, roi,
+            new ReportVariations(weekly, null, null, yearly),
+            assetClasses.Length > 0 ? assetClasses : [new("Stocks", 30000m, 60m), new("Bonds", 20000m, 40m)]);
+    }
 }

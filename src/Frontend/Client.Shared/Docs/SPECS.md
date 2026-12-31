@@ -129,7 +129,7 @@ Quand le drill-down Classes d'actifs atteint le niveau 1 et que la classe sélec
 
 ## 4. Vue Suivi (`/suivi`)
 
-La vue présente 2 onglets (`MudTabs`/`MudTabPanel`), chacun occupant toute la hauteur disponible — plutôt qu'un empilement vertical des deux graphiques. Chaque onglet charge ses données à sa première ouverture (indicateur de chargement propre à l'onglet) et les garde quand on y revient ; une erreur de chargement s'affiche dans l'onglet concerné sans affecter l'autre. Après une synchronisation manuelle, les onglets déjà ouverts sont rechargés.
+La vue présente 3 onglets (`MudTabs`/`MudTabPanel`) : Performance, Échéancier et Rapports, chacun occupant toute la hauteur disponible — plutôt qu'un empilement vertical. Chaque onglet charge ses données à sa première ouverture (indicateur de chargement propre à l'onglet) et les garde quand on y revient ; une erreur de chargement s'affiche dans l'onglet concerné sans affecter l'autre. Après une synchronisation manuelle, les onglets déjà ouverts sont rechargés.
 
 ### 4.1 Onglet "Performance"
 
@@ -152,6 +152,24 @@ Les données sont fournies par `GET /api/assets/bondschedule` (`BondScheduleDto[
 **Bascule trimestre/année** : un `MudSwitch` (`BondScheduleQuarterlyView`, clé `BondSchedule_QuarterlyToggle`) au-dessus du graphique permet de choisir la granularité d'affichage. Par défaut, la vue est annuelle. Chaque bascule réinitialise la période sélectionnée pour le drill-down.
 
 **Drill-down au clic** : cliquer sur une barre (période — année ou trimestre selon le mode actif) affiche un tableau (`BondScheduleDetailTable.razor`) précédé d'un en-tête rappelant la période sélectionnée (clé `BondSchedule_DetailTitle`, ex. "2027" ou "T2 2027"), listant les obligations de cette période en colonnes Nom / Capital / Coupons / Total (clés `Col_Name`, `Col_Capital`, `Col_Coupons`, `Table_Total`), avec une ligne de total par colonne. Une obligation qui apparaît sur deux mois de la période (coupon un mois, capital un autre) n'occupe qu'une ligne ; une obligation qui ne verse qu'un coupon sur la période y figure avec un capital à 0 ; les lignes sans rien à percevoir sont masquées. Sur écran large (`MudItem md="7"`/`md="5"`), le tableau apparaît à droite du graphique, côte à côte — le graphique passant de `md="12"` (pleine largeur, aucune période sélectionnée) à `md="7"` dès qu'une période est cliquée. Sur écran étroit (`xs="12"` sur les deux blocs), le tableau reste empilé sous le graphique.
+
+---
+
+### 4.3 Onglet "Rapports"
+
+Historique des rapports hebdomadaires (`GET /api/reports`, `WeeklyReportEntry[]`, voir `src/Backend/Api/Docs/SPECS.md` §2.20), affiché par `ReportHistoryTab.razor` (`ReportHistoryViewModel`). L'onglet défile verticalement (`overflow-y:auto`). Sans rapport, il affiche `Reports_Empty` ; en cas d'échec, `Error_LoadingReports` avec le message.
+
+Trois sections (`MudPaper`), chacune avec une courbe et un tableau d'une ligne par rapport, du plus récent au plus ancien :
+
+| Section | Courbe | Tableau |
+|---|---|---|
+| Capital net engagé (`Kpi_NetCapital`) | `ReportLineChart`, montant en € (masqué par le mode confidentialité), bleu `#2383E2` | `ReportFigureTable` : Date, Valeur, S, M, YTD, 1A |
+| ROI capital engagé (`Kpi_RoiCapital`) | `ReportLineChart`, en %, vert `#4DAB9A` ; un rapport sans ROI n'a pas de point | `ReportFigureTable`, mêmes colonnes |
+| Répartition par classe d'actifs (`Reports_AssetClasses`) | `ReportAssetClassChart` : aires empilées, une série par classe (palette des classes d'actifs), en poids (axe 0–100 %) par défaut, en valeur via l'interrupteur `Reports_ShowWeights` | `ReportAssetClassTable` : Date, une colonne par classe (valeur et, dessous, poids), Total |
+
+- Variations : `ToSignedPercentage`, classe `roi-positive` / `roi-negative` ; une période sans référence s'affiche « — », comme dans l'e-mail.
+- Classes d'actifs : toutes celles rencontrées dans un rapport, triées par poids dans le plus récent (une classe disparue vient en dernier), puis par nom ; libellés traduits par `Translations.resx` (même clés que les donuts). Une classe absente d'un rapport compte pour 0 dans la courbe et s'affiche « — » dans le tableau. Le total est la somme des classes du rapport.
+- Mode confidentialité : montants des tableaux et axe des courbes en € masqués (`*****`) ; ROI, variations et poids restent visibles.
 
 ---
 

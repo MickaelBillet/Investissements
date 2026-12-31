@@ -432,7 +432,7 @@ En local : définir `MCP_API_KEY` dans `local.settings.json` (gitignorée) ou da
 
 ### 2.12 `POST /api/sync`
 
-Déclenche la synchronisation manuelle : l'Api appelle le Web App Apps Script (`src/Backend/Scripts/SyncWebApp.gs`) qui exécute `snapshotQuotidien()` — même ETL que le trigger de 06h00, ligne `Snapshot` du jour incluse (le KPI « Capital net engagé » est donc à jour immédiatement). Les données du portefeuille restent écrites par Apps Script seul (le compte de service Azure n'écrit que `StockEvaluations`, §2.18). En cas de succès, l'Api vide son cache des actifs et des snapshots : les lectures suivantes renvoient les nouvelles valeurs (limite en cas de plusieurs instances : `src/Backend/Api/Docs/CLAUDE.md` §8).
+Déclenche la synchronisation manuelle : l'Api appelle le Web App Apps Script (`src/Backend/Scripts/SyncWebApp.gs`) qui exécute `snapshotQuotidien()` — même ETL que le trigger de 06h00, ligne `Snapshot` du jour incluse (le KPI « Capital net engagé » est donc à jour immédiatement). Les données du portefeuille restent écrites par Apps Script seul (le compte de service Azure n'écrit que `StockEvaluations`, §2.18). En cas de succès, l'Api vide son cache des actifs, des snapshots, de la watchlist et de l'historique des rapports : les lectures suivantes renvoient les nouvelles valeurs (limite en cas de plusieurs instances : `src/Backend/Api/Docs/CLAUDE.md` §8).
 
 **Requête :** aucun corps. **Réponse `200`** (toujours, y compris en cas d'échec fonctionnel) :
 ```json
@@ -569,6 +569,39 @@ Retire l'action du classement : `IsArchived = TRUE` sur toutes ses lignes. Rien 
 
 ---
 
+### 2.20 `GET /api/reports`
+
+Historique des rapports hebdomadaires (onglet `ReportHistory`, écrit par Apps Script après chaque envoi ; colonnes et JSON : `CLAUDE.md` racine §6.3quinquies), pour l'onglet « Rapports » de la page Suivi. Protégée par le mot de passe du dashboard. Cache de 5 min, vidé après une synchronisation manuelle réussie : la synchronisation n'écrit pas cet onglet, mais un rapport envoyé ou une ligne corrigée à la main apparaît ainsi dès qu'elle est lancée.
+
+**Réponse :** `WeeklyReportEntry[]`, du plus récent au plus ancien (`reportDate`, puis `sentAt`) :
+
+```json
+[{
+  "sentAt": "2026-12-28T08:00:05", "reportDate": "2026-12-28",
+  "netCapital": 50000.0, "roiOnCapitalEngaged": 8.5,
+  "variations": {
+    "weekly": { "netCapital": 0.4, "roiOnCapitalEngaged": 1.2 },
+    "monthly": { "netCapital": 1.5, "roiOnCapitalEngaged": -3.4 },
+    "ytd": { "netCapital": 6.0, "roiOnCapitalEngaged": null },
+    "yearly": null
+  },
+  "assetClasses": [{ "name": "Stocks", "currentTotal": 30000.0, "weight": 60.0 }]
+}]
+```
+
+- Variations et poids en pourcentage (0–100). Une période sans référence vaut `null` ; `roiOnCapitalEngaged` aussi quand le ROI n'est pas calculable.
+- Ligne illisible (heure d'envoi, date du rapport, JSON invalide ou sans `netCapital`) : ignorée et journalisée (`Warning`, numéro de ligne). Ligne sans JSON (vidée à la main) : ignorée sans avertissement. Une classe d'actifs sans nom est écartée. Les dates écrites en texte par le script et celles remises au format date à la main (numéro de série) sont toutes deux lues.
+- Onglet absent (aucun rapport encore historisé) : liste vide.
+- Pas d'outil MCP (décision du 2026-12-30) : `get_snapshot_history` sert déjà le capital net engagé et le ROI jour par jour.
+
+| Cas | Code |
+|---|---|
+| Succès, liste éventuellement vide | `200` |
+| `HttpRequestException` | `502` |
+| Exception inattendue | `500` |
+
+---
+
 ## 3. Codes de réponse
 
 | Code | Cas |
@@ -600,6 +633,7 @@ Les DTOs sont définis dans le projet `Shared` et partagés avec le Blazor WASM.
 | `SyncResultDto` | `src/Common/Shared/Models/SyncResultDto.cs` | success, addedCount, errorMessage? |
 | `AgentConfigDto` | `src/Common/Shared/Models/AgentConfigDto.cs` | foundryEndpoint?, model? |
 | `WatchlistItemDto` | `src/Common/Shared/Models/WatchlistItemDto.cs` | name, isin |
+| `WeeklyReportEntry` | `src/Common/Shared/Models/Reports/WeeklyReportEntry.cs` | sentAt, reportDate, netCapital, roiOnCapitalEngaged?, variations (`ReportVariations` : weekly?, monthly?, ytd?, yearly?, chacune `ReportVariation` : netCapital?, roiOnCapitalEngaged?), assetClasses (`ReportAssetClass[]` : name, currentTotal, weight) — pourcentages sur 0–100 |
 | `WebSearchRequestDto` | `src/Common/Shared/Models/WebSearchDto.cs` | query, topic (`WebSearchTopic`), timeRange (`WebSearchTimeRange`) — enums sérialisés en noms |
 | `WebSearchResultDto` | `src/Common/Shared/Models/WebSearchDto.cs` | title, url, content, publishedDate? |
 | `StockEvaluation` | `src/Common/Shared/Models/Evaluations/StockEvaluation.cs` | evaluationId, isin, ticker, name, country, sector, capSize, envelope, type, evaluationDate, score, scoreMax, verdict, entryPrice?, currency?, summary, isArchived, quality, price, trend, trendPhase, verdictScore, chartDate, details?, reportMarkdown? |

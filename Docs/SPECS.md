@@ -79,13 +79,17 @@ SRS_11 Afficher un graphique en courbe représentant l’évolution de la perfor
 
 SRS_24 Afficher un graphique en barres empilées représentant, par période, le capital obligataire remboursé et les coupons à percevoir, agrégés depuis les actifs dont le champ `information` contient une échéance au format `MM/AAAA`. Les coupons sont calculés à partir du taux annuel saisi en colonne P de l'onglet `Asset` (coupon annuel, versé à chaque anniversaire du mois d'échéance, seuls les coupons à venir sont comptés). La granularité est l'année par défaut ; un interrupteur permet de passer au trimestre (SRS_28).
 
-SRS_25 La vue Suivi présente le graphique de performance (SRS_11) et l'échéancier obligataire (SRS_24) sous forme de 2 onglets, chacun occupant toute la hauteur disponible, plutôt qu'empilés verticalement avec défilement.
+SRS_25 La vue Suivi présente le graphique de performance (SRS_11), l'échéancier obligataire (SRS_24) et l'historique des rapports hebdomadaires (SRS_41) sous forme de 3 onglets, plutôt qu'empilés verticalement avec défilement. Chaque onglet charge ses données à sa première ouverture et les garde quand on y revient.
 
 SRS_26 Lorsque l'utilisateur clique sur une barre (année ou trimestre selon la granularité) de l'échéancier obligataire, un tableau affiche la liste des obligations de cette période avec leur nom, le capital remboursé, les coupons et leur somme, ainsi qu'une ligne de total pour chacune de ces colonnes.
 
 SRS_27 Sur écran large, le tableau du détail par obligation (SRS_26) s'affiche à droite du graphique de l'échéancier, côte à côte, plutôt qu'empilé en dessous — sur écran étroit il reste empilé sous le graphique.
 
 SRS_28 Un interrupteur au-dessus de l'échéancier obligataire permet de basculer l'affichage entre année et trimestre ; la bascule réinitialise la période sélectionnée et ne déclenche aucun nouvel appel réseau (les données sont agrégées au mois par l'Api puis ré-agrégées par le Client)
+
+SRS_40 Après chaque envoi du rapport hebdomadaire, ses principaux chiffres sont conservés dans le Google Sheet, une ligne par rapport, jamais modifiée : capital net engagé, ROI du capital engagé, leurs variations S / M / YTD / 1A, et répartition par classe d'actifs (nom, valeur, poids). Le nombre d'actifs, le risque moyen et les répartitions par type de support et par niveau de risque ne sont pas conservés. Un échec de l'historisation n'empêche jamais l'envoi ; les rapports antérieurs à la mise en service ne sont pas récupérés.
+
+SRS_41 Un onglet « Rapports » de la vue Suivi affiche cet historique (SRS_40) en trois sections, chacune avec une courbe dans le temps et un tableau (une ligne par rapport, du plus récent au plus ancien) : capital net engagé et ROI du capital engagé (date, valeur, variations S / M / YTD / 1A colorées en vert ou rouge, « — » pour une période sans référence), puis répartition par classe d'actifs (aires empilées, en poids par défaut ou en valeur ; tableau d'une colonne par classe, valeur et poids, plus le total). Une classe absente d'un rapport compte pour zéro dans la courbe et s'affiche « — » dans le tableau. Le mode confidentialité masque les montants, pas les pourcentages. Tant qu'aucun rapport n'est enregistré, l'onglet l'indique.
 
 #### Authentification
 

@@ -37,6 +37,12 @@ const SHEET_ASSET_TYPE   = "AssetType";
 const SHEET_SUPPORT_TYPE = "SupportType";
 const SHEET_SUPPORT      = "Support";
 const SHEET_WATCHLIST    = "Watchlist";
+const SHEET_REPORT_HISTORY = "ReportHistory";
+
+// --- ReportHistory sheet column indexes (0-based) — layout read by the Api ---
+const COL_RH_SENT_AT     = 0; // A — "yyyy-MM-ddTHH:mm:ss", script time zone
+const COL_RH_REPORT_DATE = 1; // B — "yyyy-MM-dd", date of the snapshot the report is about
+const COL_RH_PAYLOAD     = 2; // C — JSON, see buildReportHistoryPayload()
 
 // --- Watchlist sheet column indexes (0-based) — layout read by the Api (SheetMappers) ---
 const COL_WL_NAME = 0; // A

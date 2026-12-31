@@ -93,6 +93,8 @@ Envoyé automatiquement chaque **lundi à 08h00** à `mickael.billet@gmail.com` 
 | Répartition par niveau de risque | `handleAsset("getDistributionByRisk", {})` |
 | Historique complet | `handleSnapshot("getHistory", {})` |
 
+**Historisation :** après l'envoi, `logWeeklyReport` ajoute une ligne dans l'onglet `ReportHistory` (DEST) avec le capital net engagé, le ROI, leurs variations S/M/YTD/1A et la répartition par classe d'actifs (voir `CLAUDE.md` §7bis et `CLAUDE.md` racine §6.3quinquies). Un échec d'historisation est journalisé et n'empêche jamais l'envoi. Le nombre d'actifs, le risque moyen, les répartitions par type de support et par niveau de risque ne sont pas historisés.
+
 **Calcul des variations (`MetricsService.gs`) :**
 
 | Période | Snapshot de référence |

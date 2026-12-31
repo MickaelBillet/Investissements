@@ -13,7 +13,7 @@ Elle consomme les endpoints Azure Functions (`/api/*`), n'embarque aucune clé A
 ### Contrat avec les hôtes
 Un hôte doit :
 1. enregistrer une implémentation de `IKeyValueStore` (stockage persistant de la session et du mode confidentialité) — `LocalStorageKeyValueStore` (fournie, WASM) ou `SecureStorageKeyValueStore` (`src/Frontend/Maui/`) ;
-2. appeler `services.AddInvestissementsClient(apiBaseUri)` (`Extensions/ServiceCollectionExtensions.cs`) : enregistre MudBlazor, ApexCharts, la localisation, `ClientOptions`, `ILocalizationService`, `IPrivacyModeService`, `ISessionService` (avec son propre `HttpClient` sans handler de mot de passe), `DashboardPasswordHandler`, les `HttpClient` typés `IPortfolioService`/`ISyncService`/`IEvaluationService`, `IPanelDistributionService`, les onze ViewModels (scoped) et force la culture `fr-FR` ;
+2. appeler `services.AddInvestissementsClient(apiBaseUri)` (`Extensions/ServiceCollectionExtensions.cs`) : enregistre MudBlazor, ApexCharts, la localisation, `ClientOptions`, `ILocalizationService`, `IPrivacyModeService`, `ISessionService` (avec son propre `HttpClient` sans handler de mot de passe), `DashboardPasswordHandler`, les `HttpClient` typés `IPortfolioService`/`ISyncService`/`IEvaluationService`/`IReportService`, `IPanelDistributionService`, les douze ViewModels (scoped) et force la culture `fr-FR` ;
 3. monter `App` sur `#app` et `HeadOutlet` sur `head::after`, et lier dans sa page d'hébergement le CSS de MudBlazor, `_content/InvestissementsDashboard.Client.Shared/css/app.css` et le bundle CSS isolé.
 
 L'URL de l'Api est toujours fournie par l'hôte (`ClientOptions.ApiBaseUri`) — jamais déduite de `NavigationManager.BaseUri`, qui n'a aucun sens dans un `BlazorWebView`. Assets de la RCL : `_content/InvestissementsDashboard.Client.Shared/` (`css/app.css`, `icon.svg`).
@@ -54,7 +54,8 @@ src/Frontend/Client.Shared/
 ├── Model/         → DistributionItem.cs, IndexedPoint.cs, PanelState.cs, BondSchedulePeriodDto.cs,
 │                    AnalysisStep.cs, AnalysisStepStatus.cs, AnalysisStepUpdate.cs, AnalysisStepState.cs, AnalysisPhase.cs (progression de l'analyse, voir §7.13),
 │                    LoginResult.cs (voir §7.7),
-│                    EvaluationStatus.cs, RankedEvaluation.cs, ComparedEvaluation.cs (évaluations, voir §7.14)
+│                    EvaluationStatus.cs, RankedEvaluation.cs, ComparedEvaluation.cs (évaluations, voir §7.14),
+│                    ReportFigureRow.cs (onglet Rapports, voir §7.15)
 ├── Pages/         → Home.razor (/home-legacy, redirige vers /)
 ├── Resources/     → Translations.cs (classe marqueur), Translations.resx (toutes les chaînes UI)
 ├── Services/      → IKeyValueStore.cs,
@@ -64,14 +65,15 @@ src/Frontend/Client.Shared/
 │                    ISessionService.cs, SessionService.cs, DashboardPasswordHandler.cs,
 │                    IPanelDistributionService.cs, PanelDistributionService.cs (répartitions des panneaux du dashboard),
 │                    IEvaluationService.cs, EvaluationService.cs (évaluations d'actions, voir §7.14),
+│                    IReportService.cs, ReportService.cs (historique des rapports hebdomadaires, GET /api/reports),
 │                    IAgentRunner.cs, IPortfolioReviewRunner.cs (seams optionnels, voir §7.10 et §7.13)
 ├── Shared/        → DrillDownDonut.razor, AssetTable.razor, DistributionTable.razor,
-│                    KpiHeader.razor, KpiCard.razor, HistoryChart.razor, BondScheduleChart.razor, PerformanceTab.razor, BondScheduleTab.razor (onglets de la page Suivi, voir §7.15), SynthesisReportView.razor, AnalysisStepList.razor,
+│                    KpiHeader.razor, KpiCard.razor, HistoryChart.razor, BondScheduleChart.razor, PerformanceTab.razor, BondScheduleTab.razor, ReportHistoryTab.razor (onglets de la page Suivi, voir §7.15), ReportLineChart.razor, ReportFigureTable.razor, ReportAssetClassChart.razor, ReportAssetClassTable.razor (onglet Rapports), SynthesisReportView.razor, AnalysisStepList.razor,
 │                    BondScheduleDetailTable.razor, LoginGate.razor,
 │                    MoatScoreChip.razor, VerdictChip.razor, ChartDateLabel.razor, MoatDetailsView.razor, MarkdownView.razor (évaluations, voir §7.14),
 │                    Dialogs/AgentPickerDialog.razor, Dialogs/AgentResultDialog.razor, Dialogs/CompareEvaluationsDialog.razor
-├── Utils/         → DistributionCalculator.cs, VariationCalculator.cs, GeographySectorFilter.cs, ScoreBand.cs, SectorLabel.cs, MarkdownRenderer.cs, ClientOptions.cs, LocalStorageKeyValueStore.cs
-├── ViewModels/    → IRefreshableViewModel.cs, DashboardViewModel.cs, PerformanceViewModel.cs, BondScheduleViewModel.cs, LoginGateViewModel.cs, AppViewModel.cs, MainViewModel.cs, AssetViewModel.cs, AgentViewModel.cs, AnalysisViewModel.cs,
+├── Utils/         → DistributionCalculator.cs, VariationCalculator.cs, ReportHistoryCalculator.cs, GeographySectorFilter.cs, ScoreBand.cs, SectorLabel.cs, MarkdownRenderer.cs, ClientOptions.cs, LocalStorageKeyValueStore.cs
+├── ViewModels/    → IRefreshableViewModel.cs, DashboardViewModel.cs, PerformanceViewModel.cs, BondScheduleViewModel.cs, ReportHistoryViewModel.cs, LoginGateViewModel.cs, AppViewModel.cs, MainViewModel.cs, AssetViewModel.cs, AgentViewModel.cs, AnalysisViewModel.cs,
 │                    EvaluationsViewModel.cs, EvaluationDetailViewModel.cs
 ├── Views/         → Dashboard.razor (/), Tracking.razor (/suivi), Evaluations.razor (/evaluations), EvaluationDetail.razor (/evaluations/{isin}),
 │                    Analysis.razor (/analyse, MAUI uniquement)
@@ -80,14 +82,14 @@ src/Frontend/Client.Shared/
 
 tests/Client.Tests/      (xUnit + bUnit, référence Client.Shared)
 ├── Components/    → SynthesisReportView, AnalysisStepList, KpiHeader, AssetTable, DistributionTable, DrillDownDonut, HistoryChart,
-│                    BondScheduleChart, BondScheduleDetailTable, TrackingPage (onglets de la page Suivi), LoginGate, AgentPickerDialog, AgentResultDialog, Analysis, RefreshAfterSync,
+│                    BondScheduleChart, BondScheduleDetailTable, TrackingPage (onglets de la page Suivi), ReportHistoryTab, ReportTables, LoginGate, AgentPickerDialog, AgentResultDialog, Analysis, RefreshAfterSync,
 │                    MoatScoreChip, MoatDetailsView (et MarkdownView), CompareEvaluationsDialog, EvaluationsPage (classement et page d'une action)
 ├── Extensions/    → DecimalExtensionsTests, ServiceCollectionExtensionsTests
 ├── Helpers/       → TestData (factories AssetDto, SnapshotDto, PerformancePointDto, EvaluationRow, Evaluation, MoatDetails + mocks)
 ├── Models/        → PanelStateTests
-├── Services/      → SessionServiceTests, PrivacyModeServiceTests, LocalStorageKeyValueStoreTests, PanelDistributionServiceTests, EvaluationServiceTests
-├── Utils/         → DistributionCalculatorTests, VariationCalculatorTests, GeographySectorFilterTests, ScoreBandTests, SectorLabelTests, MarkdownRendererTests
-└── ViewModels/    → DashboardViewModelTests, PerformanceViewModelTests, BondScheduleViewModelTests, LoginGateViewModelTests, AppViewModelTests, MainViewModelTests, AssetViewModelTests, AgentViewModelTests, AnalysisViewModelTests,
+├── Services/      → SessionServiceTests, PrivacyModeServiceTests, LocalStorageKeyValueStoreTests, PanelDistributionServiceTests, EvaluationServiceTests, ReportServiceTests
+├── Utils/         → DistributionCalculatorTests, VariationCalculatorTests, ReportHistoryCalculatorTests, GeographySectorFilterTests, ScoreBandTests, SectorLabelTests, MarkdownRendererTests
+└── ViewModels/    → DashboardViewModelTests, PerformanceViewModelTests, BondScheduleViewModelTests, ReportHistoryViewModelTests, LoginGateViewModelTests, AppViewModelTests, MainViewModelTests, AssetViewModelTests, AgentViewModelTests, AnalysisViewModelTests,
                      EvaluationsViewModelTests, EvaluationDetailViewModelTests
 ```
 
@@ -252,7 +254,7 @@ Layout responsive (`MudGrid`/`MudItem xs="12" md="X"`) : graphique en `md="12"` 
 
 ### 7.8 Synchronisation manuelle — MainViewModel / ISyncService
 
-Le menu « ⋮ » de `MainLayout` contient l'entrée « Synchroniser » : `MainViewModel.SyncAsync()` → `ISyncService` → `POST /api/sync` (voir `src/Backend/Api/Docs/SPECS.md` §2.12). `IsSyncing` désactive l'entrée et affiche un `MudProgressCircular` pendant l'appel. Le `MainViewModel` choisit le message localisé (`SyncMessage`, `IsSyncSuccess`) : succès (`Sync_Success_WithAdded` si `AddedCount > 0`, sinon `Sync_Success_NoAdded`) ou erreur (`Sync_Error` + message de l'Api ou de l'exception, journalisée). `MainLayout` se contente de l'afficher dans un `ISnackbar`. Après un succès, `MainViewModel` recharge les pages via les `IRefreshableViewModel` injectés (`DashboardViewModel`, `PerformanceViewModel`, `BondScheduleViewModel`, `EvaluationsViewModel`, mêmes instances que les pages et onglets) et n'annonce le résultat qu'à la fin : `IsSyncing` couvre aussi le rechargement. Si le rechargement échoue, le message est `Sync_RefreshError` et l'écran garde ses données.
+Le menu « ⋮ » de `MainLayout` contient l'entrée « Synchroniser » : `MainViewModel.SyncAsync()` → `ISyncService` → `POST /api/sync` (voir `src/Backend/Api/Docs/SPECS.md` §2.12). `IsSyncing` désactive l'entrée et affiche un `MudProgressCircular` pendant l'appel. Le `MainViewModel` choisit le message localisé (`SyncMessage`, `IsSyncSuccess`) : succès (`Sync_Success_WithAdded` si `AddedCount > 0`, sinon `Sync_Success_NoAdded`) ou erreur (`Sync_Error` + message de l'Api ou de l'exception, journalisée). `MainLayout` se contente de l'afficher dans un `ISnackbar`. Après un succès, `MainViewModel` recharge les pages via les `IRefreshableViewModel` injectés (`DashboardViewModel`, `PerformanceViewModel`, `BondScheduleViewModel`, `ReportHistoryViewModel`, `EvaluationsViewModel`, mêmes instances que les pages et onglets) et n'annonce le résultat qu'à la fin : `IsSyncing` couvre aussi le rechargement. Si le rechargement échoue, le message est `Sync_RefreshError` et l'écran garde ses données.
 
 `ReloadAsync` ne touche pas à `IsLoading` : l'écran actuel reste affiché, et ne fait rien si la page n'a jamais été chargée, car son premier chargement lira des données fraîches. Les données ne sont remplacées qu'une fois toutes les lectures réussies. Les pages s'abonnent à `DataChanged` pour se réafficher, et `DataVersion` entre dans le `@key` des graphiques, qu'ApexCharts ne redessine pas sur un simple changement de données (§7.3). Le drill-down du dashboard est conservé ; la période sélectionnée dans l'échéancier est effacée.
 
@@ -304,9 +306,11 @@ Consultation des évaluations moat enregistrées par l'outil MCP `save_stock_eva
 
 ### 7.15 Page Suivi — un composant et un ViewModel par onglet
 
-`Tracking.razor` (`/suivi`) ne contient que les `MudTabs` : chaque onglet est un composant de `Shared/` qui injecte son propre ViewModel (décision du 2026-12-31) — `PerformanceTab.razor` → `PerformanceViewModel` (séries base 100, `HistoryError`), `BondScheduleTab.razor` → `BondScheduleViewModel` (échéancier, §7.5, `BondScheduleError`). Les deux sont scoped et `IRefreshableViewModel` (§7.8) ; chaque composant affiche son propre indicateur de chargement, s'abonne à `DataChanged` et s'en désabonne à sa libération.
+`Tracking.razor` (`/suivi`) ne contient que les `MudTabs` : chaque onglet est un composant de `Shared/` qui injecte son propre ViewModel (décision du 2026-12-31) — `PerformanceTab.razor` → `PerformanceViewModel` (séries base 100, `HistoryError`), `BondScheduleTab.razor` → `BondScheduleViewModel` (échéancier, §7.5, `BondScheduleError`), `ReportHistoryTab.razor` → `ReportHistoryViewModel` (historique des rapports hebdomadaires, `Error`). Les trois sont scoped et `IRefreshableViewModel` (§7.8) ; chaque composant affiche son propre indicateur de chargement, s'abonne à `DataChanged` et s'en désabonne à sa libération.
 
 `MudTabs` ne rend que l'onglet actif : un onglet charge ses données à sa **première ouverture**, et son composant est recréé à chaque retour sur l'onglet. `InitializeAsync` n'appelle donc l'Api que si aucun chargement n'a encore réussi (indicateur privé `_loaded`, posé aussi par `ReloadAsync`) : revenir sur un onglet ne recharge rien, même avec des données vides, mais un premier chargement en échec est retenté. Les échecs sont journalisés (`ILogger`) et affichés dans l'onglet. Un nouvel onglet suit le même modèle (composant + ViewModel + enregistrement comme `IRefreshableViewModel` dans `AddInvestissementsClient`).
+
+**Onglet Rapports** (spécification : `SPECS.md` §4.3). `IReportService` (`HttpClient` typé avec `DashboardPasswordHandler`) lit `GET /api/reports`. `ReportHistoryViewModel` expose `Reports` (du plus récent au plus ancien, pour les tableaux) et `ChronologicalReports` (pour les courbes), les lignes de tableau `NetCapitalRows` / `RoiRows` (`ReportFigureRow`), les séries `NetCapitalSeries` / `RoiSeries` (`IndexedPoint` ; pas de point pour un rapport sans ROI), `AssetClassNames`, la bascule `ShowAssetClassWeights` et des délégués passés aux composants (`AssetClassLabel`, `FindAssetClass`, `GetTotal`, `GetAssetClassChartValue`). Les règles pures (union et ordre des classes, classe absente = 0 dans la courbe et `null` dans le tableau, total = somme des classes, lignes de tableau) sont dans `ReportHistoryCalculator` (`Utils/`). Les composants ne calculent rien. Les graphiques ont un `@key` combinant `DataVersion` (et, pour les classes, la bascule) ; les courbes en € régénèrent leur formatter d'axe au changement du mode confidentialité (§7.6), les erreurs de ce redessin étant journalisées (`ILogger`).
 
 ## 8. Localisation
 
@@ -340,6 +344,7 @@ Framework : xUnit + bUnit. Nommage : `[MethodName]_[Scenario]_[ExpectedResult]`.
 - `TestData.AddPrivacyModeMock(this IServiceCollection services, bool isHidden = false)` — extension à appeler dans le constructeur de tout test de composant qui affiche un montant € (injecte `IPrivacyModeService`). Rappeler avec `isHidden: true` dans un test dédié pour vérifier le masquage.
 - `DashboardViewModel` — instancier avec `Mock<IPortfolioService>` + `Mock<ILocalizationService>` (setup `Translate(key) → key`) + un **vrai** `PanelDistributionService` construit sur ce même mock (les tests du ViewModel couvrent ainsi la façade de bout en bout) + `NullLogger<DashboardViewModel>.Instance` (ou un `Mock<ILogger<…>>` pour vérifier la journalisation des échecs)
 - `PanelDistributionService` — instancier avec un `Mock<ILocalizationService>` ; les calculateurs statiques de `Utils/` se testent sans aucun mock
+- `ReportHistoryViewModel` — instancier avec `Mock<IReportService>` + `Mock<ILocalizationService>` + `NullLogger<…>.Instance` ; `TestData.Report(...)` fournit des rapports fictifs
 - `PerformanceViewModel` et `BondScheduleViewModel` — instancier avec `Mock<IPortfolioService>` + `Mock<ILocalizationService>` + `NullLogger<…>.Instance` (ou un `Mock<ILogger<…>>` pour vérifier la journalisation des échecs)
 - Les tests de composants héritent de `BunitContext` et appellent `Services.AddMudServices(...)` + `Services.AddLocalizationMock()`
 - `IKeyValueStore` : les tests de services (`SessionService`, `PrivacyModeService`) injectent `Mock<IKeyValueStore>` ; `LocalStorageKeyValueStore` est testé avec `Mock<IJSRuntime>`

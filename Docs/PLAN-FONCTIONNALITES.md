@@ -4,7 +4,7 @@
 
 | # | Fonctionnalité | Objet | État |
 |---|---|---|---|
-| F1 | Historique des e-mails | Conserver et consulter dans le dashboard les principaux chiffres du rapport hebdomadaire | Plan à valider |
+| F1 | Historique des e-mails | Conserver et consulter dans le dashboard les principaux chiffres du rapport hebdomadaire | Implémentée (branche `feat/report-history`, 2026-12-31), à valider |
 | F2 | Journal des décisions | Noter pourquoi on achète ou vend, et se le faire remontrer plus tard | Plan à valider |
 | F3 | Source de cours | Connaître le cours actuel des actions (prérequis de F2 « résultat » et de F4) | Décision à prendre (§3.1) |
 | F4 | Tribunal de la grille moat | Confronter les verdicts passés à l'évolution réelle des cours | Plan à valider |
@@ -47,9 +47,9 @@ Extrait de l'objet `reportData` déjà construit par `rapportHebdomadaire()`, sa
   "netCapital": 0.0,
   "roiOnCapitalEngaged": 0.0,
   "variations": {
-    "weekly":  { "portfolio": 0.0, "roiOnCapitalEngaged": 0.0 },
-    "monthly": { "portfolio": 0.0, "roiOnCapitalEngaged": 0.0 },
-    "ytd":     { "portfolio": 0.0, "roiOnCapitalEngaged": 0.0 },
+    "weekly":  { "netCapital": 0.0, "roiOnCapitalEngaged": 0.0 },
+    "monthly": { "netCapital": 0.0, "roiOnCapitalEngaged": 0.0 },
+    "ytd":     { "netCapital": 0.0, "roiOnCapitalEngaged": 0.0 },
     "yearly":  null
   },
   "assetClasses": [
@@ -59,6 +59,7 @@ Extrait de l'objet `reportData` déjà construit par `rapportHebdomadaire()`, sa
 ```
 
 - Une période sans référence (ex. 1A la première année) vaut `null`, comme dans l'e-mail (« — »).
+- La variation du capital net engagé, nommée `portfolio` par `computeVariations()`, est renommée `netCapital` dans le JSON ; variations et poids sont en pourcentage (0–100), comme dans l'e-mail (vérifié le 2026-12-31).
 - `assetClasses` ne garde que `name`, `currentTotal` et le poids de la classe dans le portefeuille (pas les achats, ventes, dividendes ni rendements) ; le total se recalcule, il n'est pas stocké.
 - Taille : quelques centaines d'octets, très loin de la limite de 50 000 caractères par cellule.
 
@@ -73,7 +74,7 @@ Extrait de l'objet `reportData` déjà construit par `rapportHebdomadaire()`, sa
 
 ### 1.5 Api
 - Modèles partagés (`src/Common/Shared/Models/Reports/`) : `WeeklyReportEntry` (`SentAt`, `ReportDate`, `NetCapital`, `RoiOnCapitalEngaged`, `Variations`, `AssetClasses`), `ReportVariations`, `ReportVariation`, `ReportAssetClass`.
-- `ReportHistoryService` : lit l'onglet, désérialise le JSON ; une ligne illisible (date, JSON invalide) est **ignorée et journalisée**, comme pour `StockEvaluations`. Cache de 5 min, vidé par la synchro manuelle.
+- `ReportHistoryService` : lit l'onglet, désérialise le JSON ; une ligne illisible (date, JSON invalide) est **ignorée et journalisée**, comme pour `StockEvaluations`. Cache de 5 min, vidé par la synchro manuelle, qui n'écrit pourtant pas cet onglet : un rapport envoyé ou une ligne corrigée à la main apparaît ainsi dès la synchro (décision du 2026-12-31, qui remplace celle de ne pas l'invalider). Onglet absent = historique vide.
 - `GET /api/reports` (protégé par le mot de passe du dashboard) : liste du plus récent au plus ancien.
 - Pas d'outil MCP pour l'instant (décision du 2026-12-30) : le capital net engagé et le ROI sont déjà servis jour par jour par `get_snapshot_history` ; un outil `get_report_history` pourra s'ajouter plus tard sans rien changer au reste.
 - Tests xUnit : mapping, période `null`, ligne illisible, tri, cache.

@@ -1,0 +1,53 @@
+@implements IDisposable
+@inject ILocalizationService L
+@inject IPrivacyModeService Privacy
+
+@* Net capital or ROI of each report with its variations, most recent first. *@
+<MudTable Items="@Rows" Dense="true" Hover="true" Elevation="0"
+          Style="border:1px solid #E9E9E7;border-radius:6px;margin-top:16px;">
+    <HeaderContent>
+        <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_EvaluationDate")</MudTh>
+        <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Col_Value")</MudTh>
+        <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Kpi_WeeklyPrefix")</MudTh>
+        <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Kpi_MonthlyPrefix")</MudTh>
+        <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Kpi_YtdPrefix")</MudTh>
+        <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Kpi_YearlyPrefix")</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="@L.Translate("Col_EvaluationDate")">@context.Date.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="@L.Translate("Col_Value")" Style="text-align:right;font-weight:500;">
+            @(IsAmount ? context.Value.ToEurAmount(Privacy.IsHidden) : context.Value.ToPercentage())
+        </MudTd>
+        <MudTd DataLabel="@L.Translate("Kpi_WeeklyPrefix")" Style="text-align:right;">@Variation(context.Weekly)</MudTd>
+        <MudTd DataLabel="@L.Translate("Kpi_MonthlyPrefix")" Style="text-align:right;">@Variation(context.Monthly)</MudTd>
+        <MudTd DataLabel="@L.Translate("Kpi_YtdPrefix")" Style="text-align:right;">@Variation(context.Ytd)</MudTd>
+        <MudTd DataLabel="@L.Translate("Kpi_YearlyPrefix")" Style="text-align:right;">@Variation(context.Yearly)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body2" Style="color:#787774;padding:16px;">@L.Translate("Empty_NoData")</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ReportFigureRow> Rows { get; set; } = [];
+    /// <summary>Values in euros (masked by the privacy mode) rather than in %.</summary>
+    [Parameter] public bool IsAmount { get; set; }
+
+    // A period without reference is "—", as in the email; the others are colored like the dashboard chips.
+    private static RenderFragment Variation(decimal? value) => builder =>
+    {
+        if (value is not { } v)
+        {
+            builder.AddContent(0, "—");
+            return;
+        }
+        builder.OpenElement(1, "span");
+        builder.AddAttribute(2, "class", ((decimal?)v).CssRoiClass());
+        builder.AddContent(3, v.ToSignedPercentage());
+        builder.CloseElement();
+    };
+
+    protected override void OnInitialized() => Privacy.OnChange += StateHasChanged;
+
+    public void Dispose() => Privacy.OnChange -= StateHasChanged;
+}
