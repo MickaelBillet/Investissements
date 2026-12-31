@@ -16,6 +16,7 @@ Couche backend serverless entre Google Sheets et le Blazor WASM. Lit le Sheet `I
 | Tests | xUnit 2.9.3 + Moq 4.20.72 — projet `tests/Api.Tests/` (voir §11) |
 | Déploiement | Lié à Azure Static Web Apps (Managed Functions) |
 | Projets référencés | `Shared` (net8.0, DTOs) et `GoogleSheets` (net9.0) |
+| Épinglé | `System.Text.Json` 10.0.16 : le worker Functions tire la 10.0.0, vulnérable (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89). Pas de préversion |
 
 > **Note CI :** le `csproj` cible **net9.0**, alors que la liste officielle des runtimes des fonctions managées s'arrête à .NET 8 (voir `CLAUDE.md` racine §8.4 et §14.5 — incohérence à vérifier). Le workflow passe l'Api en source (`api_location: 'Api'`) et laisse Oryx la construire ; en cas d'échec du déploiement, prévoir un build explicite.
 

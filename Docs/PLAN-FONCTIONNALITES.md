@@ -4,7 +4,7 @@
 
 | # | Fonctionnalité | Objet | État |
 |---|---|---|---|
-| F1 | Historique des e-mails | Conserver et consulter dans le dashboard les principaux chiffres du rapport hebdomadaire | Implémentée (branche `feat/report-history`, 2026-12-31), à valider |
+| F1 | Historique des e-mails | Conserver et consulter dans le dashboard les principaux chiffres du rapport hebdomadaire | Livrée le 2026-12-31 (PR #193, correctif #194) |
 | F2 | Journal des décisions | Noter pourquoi on achète ou vend, et se le faire remontrer plus tard | Plan à valider |
 | F3 | Source de cours | Connaître le cours actuel des actions (prérequis de F2 « résultat » et de F4) | Décision à prendre (§3.1) |
 | F4 | Tribunal de la grille moat | Confronter les verdicts passés à l'évolution réelle des cours | Plan à valider |

@@ -11,7 +11,7 @@ Règle : **ne rien ajouter ici qui serait utile à l'hôte MAUI** — le placer 
 | Élément | Choix |
 |---|---|
 | SDK | `Microsoft.NET.Sdk.BlazorWebAssembly`, .NET 10 |
-| Paquets | `Microsoft.AspNetCore.Components.WebAssembly` 10.0.11, `…WebAssembly.DevServer` 10.0.11 (dev uniquement) |
+| Paquets | `Microsoft.AspNetCore.Components.WebAssembly` 10.0.16, `…WebAssembly.DevServer` 10.0.16 (dev uniquement) |
 | Référence | `Client.Shared` (qui apporte MudBlazor, Blazor-ApexCharts, `Shared`) |
 | Options csproj | `OverrideHtmlAssetPlaceholders=true` (fingerprint de `blazor.webassembly.js` dans `index.html`), `BlazorWebAssemblyLoadAllGlobalizationData=true` (culture `fr-FR`) |
 | Déploiement | Azure Static Web Apps (Free) + Managed Functions (`src/Backend/Api/`) |
