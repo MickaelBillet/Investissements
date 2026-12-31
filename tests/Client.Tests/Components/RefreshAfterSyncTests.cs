@@ -1,5 +1,6 @@
 using Bunit;
 using InvestissementsDashboard.Client.Services;
+using InvestissementsDashboard.Client.Shared;
 using InvestissementsDashboard.Client.Tests.Helpers;
 using InvestissementsDashboard.Client.ViewModels;
 using InvestissementsDashboard.Client.Views;
@@ -34,22 +35,41 @@ public class RefreshAfterSyncTests : BunitContext, IAsyncLifetime
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
-    private TrackingViewModel RegisterTracking()
+    private PerformanceViewModel RegisterPerformance()
     {
-        Services.AddSingleton(sp => new TrackingViewModel(_portfolio.Object, sp.GetRequiredService<ILocalizationService>()));
-        return Services.GetRequiredService<TrackingViewModel>();
+        Services.AddSingleton(sp => new PerformanceViewModel(_portfolio.Object, sp.GetRequiredService<ILocalizationService>(), NullLogger<PerformanceViewModel>.Instance));
+        return Services.GetRequiredService<PerformanceViewModel>();
+    }
+
+    private BondScheduleViewModel RegisterBondSchedule()
+    {
+        Services.AddSingleton(sp => new BondScheduleViewModel(_portfolio.Object, sp.GetRequiredService<ILocalizationService>(), NullLogger<BondScheduleViewModel>.Instance));
+        return Services.GetRequiredService<BondScheduleViewModel>();
     }
 
     [Fact]
-    public async Task Tracking_AfterReload_RendersTheNewData()
+    public async Task PerformanceTab_AfterReload_RendersTheNewData()
     {
         _portfolio.SetupSequence(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException(Failure))
             .ReturnsAsync(Array.Empty<PerformancePointDto>());
-        _portfolio.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
+        var viewModel = RegisterPerformance();
+        var cut = Render<PerformanceTab>();
+        cut.WaitForAssertion(() => Assert.Contains(Failure, cut.Markup));
+
+        await cut.InvokeAsync(() => viewModel.ReloadAsync());
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain(Failure, cut.Markup));
+    }
+
+    [Fact]
+    public async Task BondScheduleTab_AfterReload_RendersTheNewData()
+    {
+        _portfolio.SetupSequence(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException(Failure))
             .ReturnsAsync(Array.Empty<BondScheduleDto>());
-        var viewModel = RegisterTracking();
-        var cut = Render<Tracking>();
+        var viewModel = RegisterBondSchedule();
+        var cut = Render<BondScheduleTab>();
         cut.WaitForAssertion(() => Assert.Contains(Failure, cut.Markup));
 
         await cut.InvokeAsync(() => viewModel.ReloadAsync());
@@ -83,14 +103,27 @@ public class RefreshAfterSyncTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public async Task Tracking_AfterDispose_NoLongerRendersOnReload()
+    public async Task PerformanceTab_AfterDispose_NoLongerRendersOnReload()
     {
         _portfolio.Setup(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<PerformancePointDto>());
+        var viewModel = RegisterPerformance();
+        var cut = Render<PerformanceTab>();
+        var rendersBefore = cut.RenderCount;
+
+        cut.Instance.Dispose();
+        await cut.InvokeAsync(() => viewModel.ReloadAsync());
+
+        Assert.Equal(rendersBefore, cut.RenderCount);
+    }
+
+    [Fact]
+    public async Task BondScheduleTab_AfterDispose_NoLongerRendersOnReload()
+    {
         _portfolio.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<BondScheduleDto>());
-        var viewModel = RegisterTracking();
-        var cut = Render<Tracking>();
+        var viewModel = RegisterBondSchedule();
+        var cut = Render<BondScheduleTab>();
         var rendersBefore = cut.RenderCount;
 
         cut.Instance.Dispose();

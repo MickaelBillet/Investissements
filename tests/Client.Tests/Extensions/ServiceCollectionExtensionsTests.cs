@@ -39,7 +39,8 @@ public class ServiceCollectionExtensionsTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IPanelDistributionService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<TrackingViewModel>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<PerformanceViewModel>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<BondScheduleViewModel>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<LoginGateViewModel>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<AppViewModel>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<MainViewModel>());
@@ -58,7 +59,8 @@ public class ServiceCollectionExtensionsTests
         var refreshable = scope.ServiceProvider.GetServices<IRefreshableViewModel>().ToList();
 
         Assert.Contains(scope.ServiceProvider.GetRequiredService<DashboardViewModel>(), refreshable);
-        Assert.Contains(scope.ServiceProvider.GetRequiredService<TrackingViewModel>(), refreshable);
+        Assert.Contains(scope.ServiceProvider.GetRequiredService<PerformanceViewModel>(), refreshable);
+        Assert.Contains(scope.ServiceProvider.GetRequiredService<BondScheduleViewModel>(), refreshable);
         Assert.Contains(scope.ServiceProvider.GetRequiredService<EvaluationsViewModel>(), refreshable);
     }
 

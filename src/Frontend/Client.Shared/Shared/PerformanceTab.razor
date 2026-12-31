@@ -1,0 +1,34 @@
+@inject PerformanceViewModel ViewModel
+@implements IDisposable
+
+<div style="height: calc(100vh - 230px);">
+    @if (ViewModel.IsLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" Style="padding:64px 0;">
+            <MudProgressCircular Indeterminate="true" Color="MudBlazor.Color.Primary" />
+        </MudStack>
+    }
+    else if (ViewModel.HistoryError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@ViewModel.HistoryError</MudAlert>
+    }
+    else
+    {
+        <HistoryChart @key="ViewModel.DataVersion"
+                      ROIC_Series="@ViewModel.ROIC_Series"
+                      LifeStrategySeries="@ViewModel.LifeStrategySeries"
+                      MsciWorldSeries="@ViewModel.MsciWorldSeries" />
+    }
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.DataChanged += OnDataChanged;
+        await ViewModel.InitializeAsync();
+    }
+
+    private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ViewModel.DataChanged -= OnDataChanged;
+}

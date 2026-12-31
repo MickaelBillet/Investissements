@@ -1,25 +1,27 @@
 using InvestissementsDashboard.Client.Model;
 using InvestissementsDashboard.Client.Services;
 using InvestissementsDashboard.Shared.Models;
+using Microsoft.Extensions.Logging;
 
 namespace InvestissementsDashboard.Client.ViewModels;
 
-public class TrackingViewModel(IPortfolioService portfolioService, ILocalizationService localizationService) : IRefreshableViewModel
+/// <summary>"Échéancier" tab of the Tracking page: bond capital repaid and coupons, per year or quarter, with drill-down.</summary>
+public class BondScheduleViewModel(IPortfolioService portfolioService, ILocalizationService localizationService, ILogger<BondScheduleViewModel> logger) : IRefreshableViewModel
 {
     public bool    IsLoading         { get; private set; } = true;
-    public string? HistoryError      { get; private set; }
     public string? BondScheduleError { get; private set; }
 
-    /// <summary>Changes on each reload: lets the page recreate its charts, which ApexCharts does not redraw when only their data changes.</summary>
+    /// <summary>Changes on each reload: lets the tab recreate its chart, which ApexCharts does not redraw when only its data changes.</summary>
     public int DataVersion { get; private set; }
 
-    /// <summary>Raised after a reload, for the page to display the new data.</summary>
+    /// <summary>Raised after a reload, for the tab to display the new data.</summary>
     public event Action? DataChanged;
 
-    public IReadOnlyList<IndexedPoint> ROIC_Series { get; private set; } = [];
-    public IReadOnlyList<IndexedPoint> LifeStrategySeries { get; private set; } = [];
-    public IReadOnlyList<IndexedPoint> MsciWorldSeries    { get; private set; } = [];
-    public IReadOnlyList<BondScheduleDto> BondSchedule     { get; private set; } = [];
+    public IReadOnlyList<BondScheduleDto> BondSchedule { get; private set; } = [];
+
+    // The tab is rendered again each time it is selected: the scoped ViewModel keeps its data, so only a first
+    // load or a previous failure calls the Api.
+    private bool _loaded;
     private bool _bondScheduleQuarterlyView;
 
     // Changing the granularity invalidates the selected period (a quarter label means nothing in the yearly view).
@@ -65,15 +67,25 @@ public class TrackingViewModel(IPortfolioService portfolioService, ILocalization
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        if (!IsLoading && ROIC_Series.Count > 0) return;
+        if (_loaded) return;
 
         IsLoading         = true;
-        HistoryError      = null;
         BondScheduleError = null;
 
-        await Task.WhenAll(LoadHistoryAsync(ct), LoadBondScheduleAsync(ct));
-
-        IsLoading = false;
+        try
+        {
+            BondSchedule = await portfolioService.GetBondScheduleAsync(ct);
+            _loaded = true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Loading the bond schedule failed");
+            BondScheduleError = string.Format(localizationService.Translate("Error_LoadingBondSchedule"), ex.Message);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     // IsLoading is left untouched: the current data stays on screen during the reload.
@@ -81,48 +93,12 @@ public class TrackingViewModel(IPortfolioService portfolioService, ILocalization
     {
         if (IsLoading) return;
 
-        var historyTask = portfolioService.GetIndexedHistoryAsync(ct);
-        var scheduleTask = portfolioService.GetBondScheduleAsync(ct);
-        await Task.WhenAll(historyTask, scheduleTask);
-
-        ApplyHistory(await historyTask);
-        BondSchedule = await scheduleTask;
-        HistoryError = null;
+        BondSchedule = await portfolioService.GetBondScheduleAsync(ct);
         BondScheduleError = null;
+        _loaded = true;
         // The selected period belongs to the previous data.
         SelectedPeriodEntry = null;
         DataVersion++;
         DataChanged?.Invoke();
-    }
-
-    private void ApplyHistory(IReadOnlyList<PerformancePointDto> data)
-    {
-        ROIC_Series = data.Select(p => new IndexedPoint(p.Date, p.ROIC)).ToList();
-        LifeStrategySeries = data.Where(p => p.LifeStrategy.HasValue).Select(p => new IndexedPoint(p.Date, p.LifeStrategy!.Value)).ToList();
-        MsciWorldSeries    = data.Where(p => p.MsciWorld.HasValue).Select(p => new IndexedPoint(p.Date, p.MsciWorld!.Value)).ToList();
-    }
-
-    private async Task LoadHistoryAsync(CancellationToken ct)
-    {
-        try
-        {
-            ApplyHistory(await portfolioService.GetIndexedHistoryAsync(ct));
-        }
-        catch (Exception ex)
-        {
-            HistoryError = string.Format(localizationService.Translate("Error_LoadingHistory"), ex.Message);
-        }
-    }
-
-    private async Task LoadBondScheduleAsync(CancellationToken ct)
-    {
-        try
-        {
-            BondSchedule = await portfolioService.GetBondScheduleAsync(ct);
-        }
-        catch (Exception ex)
-        {
-            BondScheduleError = string.Format(localizationService.Translate("Error_LoadingBondSchedule"), ex.Message);
-        }
     }
 }

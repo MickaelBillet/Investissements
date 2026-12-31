@@ -1,178 +1,58 @@
 using InvestissementsDashboard.Client.Model;
 using InvestissementsDashboard.Client.Services;
-using InvestissementsDashboard.Client.Tests.Helpers;
 using InvestissementsDashboard.Client.ViewModels;
 using InvestissementsDashboard.Shared.Models;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace InvestissementsDashboard.Client.Tests.ViewModels;
 
-public class TrackingViewModelTests
+public class BondScheduleViewModelTests
 {
-    private static TrackingViewModel CreateVm(Mock<IPortfolioService> mock)
+    private static BondScheduleViewModel CreateVm(Mock<IPortfolioService> mock, ILogger<BondScheduleViewModel>? logger = null)
     {
         var locMock = new Mock<ILocalizationService>();
         locMock.Setup(l => l.Translate(It.IsAny<string>())).Returns<string>(k => k);
-        return new(mock.Object, locMock.Object);
+        return new(mock.Object, locMock.Object, logger ?? NullLogger<BondScheduleViewModel>.Instance);
     }
 
-    private static Mock<IPortfolioService> MockWithHistory(params PerformancePointDto[] points)
+    private static Mock<IPortfolioService> MockWithSchedule(params BondScheduleDto[] schedule)
     {
         var mock = new Mock<IPortfolioService>();
-        mock.Setup(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(points);
         mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
+            .ReturnsAsync(schedule);
+        return mock;
+    }
+
+    private static Mock<IPortfolioService> FailingMock()
+    {
+        var mock = new Mock<IPortfolioService>();
+        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Service indisponible"));
         return mock;
     }
 
     // ── InitializeAsync ───────────────────────────────────────────────────────
 
     [Fact]
-    public async Task InitializeAsync_WhenHistoryIsComplete_PopulatesAllSeries()
-    {
-        var mock = MockWithHistory(
-            TestData.PerformancePoint(new DateOnly(2025, 1, 1)),
-            TestData.PerformancePoint(new DateOnly(2025, 1, 2), roic: 103m, lifeStrategy: 98m));
-        var vm = CreateVm(mock);
-
-        await vm.InitializeAsync();
-
-        Assert.Equal(2, vm.ROIC_Series.Count);
-        Assert.Equal(2, vm.LifeStrategySeries.Count);
-        Assert.Equal(2, vm.MsciWorldSeries.Count);
-        Assert.Null(vm.HistoryError);
-        Assert.Null(vm.BondScheduleError);
-        Assert.False(vm.IsLoading);
-    }
-
-    [Fact]
-    public async Task InitializeAsync_WhenHistoryIsEmpty_LeavesSeriesEmpty()
-    {
-        var mock = MockWithHistory();
-        var vm   = CreateVm(mock);
-
-        await vm.InitializeAsync();
-
-        Assert.Empty(vm.ROIC_Series);
-        Assert.Null(vm.HistoryError);
-        Assert.Null(vm.BondScheduleError);
-    }
-
-    [Fact]
-    public async Task InitializeAsync_WhenHistoryServiceThrows_SetsHistoryErrorAndLoadingFalse()
-    {
-        var mock = new Mock<IPortfolioService>();
-        mock.Setup(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new HttpRequestException("Service indisponible"));
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
-        var vm = CreateVm(mock);
-
-        await vm.InitializeAsync();
-
-        Assert.NotNull(vm.HistoryError);
-        Assert.False(vm.IsLoading);
-    }
-
-    [Fact]
-    public async Task InitializeAsync_WhenBondScheduleServiceThrows_SetsBondScheduleErrorButHistoryStillLoads()
-    {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new HttpRequestException("Service indisponible"));
-        var vm = CreateVm(mock);
-
-        await vm.InitializeAsync();
-
-        Assert.NotNull(vm.BondScheduleError);
-        Assert.Null(vm.HistoryError);
-        Assert.Single(vm.ROIC_Series);
-        Assert.False(vm.IsLoading);
-    }
-
-    [Fact]
-    public async Task InitializeAsync_WhenAlreadyLoaded_DoesNotCallServiceAgain()
-    {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        var vm   = CreateVm(mock);
-
-        await vm.InitializeAsync();
-        await vm.InitializeAsync();
-
-        mock.Verify(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    // ── Mapping des séries ────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task InitializeAsync_MapsRoicValues()
-    {
-        var d0 = new DateOnly(2025, 1, 1);
-        var d1 = new DateOnly(2025, 1, 2);
-        var mock = MockWithHistory(
-            TestData.PerformancePoint(d0, roic: 100m),
-            TestData.PerformancePoint(d1, roic: 110m));
-        var vm = CreateVm(mock);
-
-        await vm.InitializeAsync();
-
-        Assert.Equal(d0,   vm.ROIC_Series[0].Date);
-        Assert.Equal(100m, vm.ROIC_Series[0].Value);
-        Assert.Equal(d1,   vm.ROIC_Series[1].Date);
-        Assert.Equal(110m, vm.ROIC_Series[1].Value);
-    }
-
-    [Fact]
-    public async Task InitializeAsync_WhenLifeStrategyIsNull_ExcludedFromSeries()
-    {
-        var mock = MockWithHistory(
-            TestData.PerformancePoint(lifeStrategy: null));
-        var vm = CreateVm(mock);
-
-        await vm.InitializeAsync();
-
-        Assert.Single(vm.ROIC_Series);
-        Assert.Empty(vm.LifeStrategySeries);
-    }
-
-    [Fact]
-    public async Task InitializeAsync_WhenMsciWorldIsNull_ExcludedFromSeries()
-    {
-        var mock = MockWithHistory(
-            TestData.PerformancePoint(msciWorld: null));
-        var vm = CreateVm(mock);
-
-        await vm.InitializeAsync();
-
-        Assert.Single(vm.ROIC_Series);
-        Assert.Empty(vm.MsciWorldSeries);
-    }
-
-    // ── BondSchedule ──────────────────────────────────────────────────────────
-
-    [Fact]
     public async Task InitializeAsync_PopulatesBondSchedule()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new BondScheduleDto(2027, 5, 1000m, []), new BondScheduleDto(2030, 1, 500m, [])]);
-        var vm = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule(new BondScheduleDto(2027, 5, 1000m, []), new BondScheduleDto(2030, 1, 500m, [])));
 
         await vm.InitializeAsync();
 
         Assert.Equal(2, vm.BondSchedule.Count);
         Assert.Equal(2027, vm.BondSchedule[0].Year);
         Assert.Equal(1000m, vm.BondSchedule[0].Amount);
+        Assert.Null(vm.BondScheduleError);
+        Assert.False(vm.IsLoading);
     }
 
     [Fact]
     public async Task InitializeAsync_BondScheduleEntryHasBonds_PropagatesBondsList()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new BondScheduleDto(2027, 5, 1000m, [new BondScheduleItemDto("Renault 2027", 1000m)])]);
-        var vm = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule(new BondScheduleDto(2027, 5, 1000m, [new BondScheduleItemDto("Renault 2027", 1000m)])));
 
         await vm.InitializeAsync();
 
@@ -183,14 +63,64 @@ public class TrackingViewModelTests
     [Fact]
     public async Task InitializeAsync_WhenBondScheduleIsEmpty_LeavesBondScheduleEmpty()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        var vm   = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule());
 
         await vm.InitializeAsync();
 
         Assert.Empty(vm.BondSchedule);
-        Assert.Null(vm.HistoryError);
         Assert.Null(vm.BondScheduleError);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenServiceThrows_SetsErrorAndLoadingFalse()
+    {
+        var vm = CreateVm(FailingMock());
+
+        await vm.InitializeAsync();
+
+        Assert.NotNull(vm.BondScheduleError);
+        Assert.False(vm.IsLoading);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenServiceThrows_LogsTheError()
+    {
+        var logger = new Mock<ILogger<BondScheduleViewModel>>();
+        var vm = CreateVm(FailingMock(), logger.Object);
+
+        await vm.InitializeAsync();
+
+        logger.Verify(l => l.Log(LogLevel.Error, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(),
+            It.IsAny<HttpRequestException>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenAlreadyLoaded_DoesNotCallServiceAgain()
+    {
+        // Reopening the tab must not call the Api again, even with an empty schedule.
+        var mock = MockWithSchedule();
+        var vm = CreateVm(mock);
+
+        await vm.InitializeAsync();
+        await vm.InitializeAsync();
+
+        mock.Verify(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AfterAFailure_RetriesAndClearsTheError()
+    {
+        var mock = new Mock<IPortfolioService>();
+        mock.SetupSequence(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Service indisponible"))
+            .ReturnsAsync([new BondScheduleDto(2027, 5, 1000m, [])]);
+        var vm = CreateVm(mock);
+        await vm.InitializeAsync();
+
+        await vm.InitializeAsync();
+
+        Assert.Null(vm.BondScheduleError);
+        Assert.Single(vm.BondSchedule);
     }
 
     // ── BondScheduleDisplayed (agrégation trimestre/année) ──────────────────────
@@ -198,13 +128,9 @@ public class TrackingViewModelTests
     [Fact]
     public async Task BondScheduleDisplayed_ByDefault_GroupsByYear()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([
-                new BondScheduleDto(2027, 2, 1000m, [new BondScheduleItemDto("Renault 2027", 1000m)]),
-                new BondScheduleDto(2027, 9, 500m,  [new BondScheduleItemDto("Orange 2027", 500m)])
-            ]);
-        var vm = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule(
+            new BondScheduleDto(2027, 2, 1000m, [new BondScheduleItemDto("Renault 2027", 1000m)]),
+            new BondScheduleDto(2027, 9, 500m,  [new BondScheduleItemDto("Orange 2027", 500m)])));
         await vm.InitializeAsync();
 
         var displayed = vm.BondScheduleDisplayed;
@@ -220,13 +146,9 @@ public class TrackingViewModelTests
     [Fact]
     public async Task BondScheduleDisplayed_ByYear_SumsCouponsSeparatelyFromCapital()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([
-                new BondScheduleDto(2027, 2, 0m,    [new BondScheduleItemDto("Renault 2028", 0m, 85m)], 85m),
-                new BondScheduleDto(2027, 9, 500m,  [new BondScheduleItemDto("Orange 2027", 500m, 40m)], 40m)
-            ]);
-        var vm = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule(
+            new BondScheduleDto(2027, 2, 0m,   [new BondScheduleItemDto("Renault 2028", 0m, 85m)], 85m),
+            new BondScheduleDto(2027, 9, 500m, [new BondScheduleItemDto("Orange 2027", 500m, 40m)], 40m)));
         await vm.InitializeAsync();
 
         var year = Assert.Single(vm.BondScheduleDisplayed);
@@ -239,14 +161,10 @@ public class TrackingViewModelTests
     [Fact]
     public async Task BondScheduleDisplayed_WhenQuarterlyView_SumsCouponsPerQuarter()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([
-                new BondScheduleDto(2027, 2, 0m, [new BondScheduleItemDto("Renault 2028", 0m, 85m)], 85m),
-                new BondScheduleDto(2027, 3, 0m, [new BondScheduleItemDto("Orange 2029", 0m, 40m)], 40m),
-                new BondScheduleDto(2027, 7, 0m, [new BondScheduleItemDto("Total 2030", 0m, 30m)], 30m)
-            ]);
-        var vm = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule(
+            new BondScheduleDto(2027, 2, 0m, [new BondScheduleItemDto("Renault 2028", 0m, 85m)], 85m),
+            new BondScheduleDto(2027, 3, 0m, [new BondScheduleItemDto("Orange 2029", 0m, 40m)], 40m),
+            new BondScheduleDto(2027, 7, 0m, [new BondScheduleItemDto("Total 2030", 0m, 30m)], 30m)));
         await vm.InitializeAsync();
         vm.BondScheduleQuarterlyView = true;
 
@@ -258,14 +176,10 @@ public class TrackingViewModelTests
     [Fact]
     public async Task BondScheduleDisplayed_WhenQuarterlyView_MergesSameQuarterKeepsOthersSeparate()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint());
-        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([
-                new BondScheduleDto(2027, 2, 1000m, [new BondScheduleItemDto("Renault 2027", 1000m)]),
-                new BondScheduleDto(2027, 3, 500m,  [new BondScheduleItemDto("Orange 2027", 500m)]),
-                new BondScheduleDto(2027, 7, 300m,  [new BondScheduleItemDto("Total 2027", 300m)])
-            ]);
-        var vm = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule(
+            new BondScheduleDto(2027, 2, 1000m, [new BondScheduleItemDto("Renault 2027", 1000m)]),
+            new BondScheduleDto(2027, 3, 500m,  [new BondScheduleItemDto("Orange 2027", 500m)]),
+            new BondScheduleDto(2027, 7, 300m,  [new BondScheduleItemDto("Total 2027", 300m)])));
         await vm.InitializeAsync();
         vm.BondScheduleQuarterlyView = true;
 
@@ -407,22 +321,22 @@ public class TrackingViewModelTests
         Assert.Empty(vm.SelectedPeriodBonds);
     }
 
-    // ── ReloadAsync ──────────────────────────────
+    // ── ReloadAsync ───────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ReloadAsync_AfterLoad_ExposesNewDataAndNotifies()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint(new DateOnly(2025, 1, 1)));
+        var mock = MockWithSchedule(new BondScheduleDto(2027, 5, 1000m, []));
         var vm = CreateVm(mock);
         await vm.InitializeAsync();
-        mock.Setup(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([TestData.PerformancePoint(new DateOnly(2025, 1, 1)), TestData.PerformancePoint(new DateOnly(2025, 1, 2))]);
+        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new BondScheduleDto(2027, 5, 1000m, []), new BondScheduleDto(2030, 1, 500m, [])]);
         var notified = 0;
         vm.DataChanged += () => notified++;
 
         await vm.ReloadAsync();
 
-        Assert.Equal(2, vm.ROIC_Series.Count);
+        Assert.Equal(2, vm.BondSchedule.Count);
         Assert.Equal(1, vm.DataVersion);
         Assert.Equal(1, notified);
         Assert.False(vm.IsLoading);
@@ -431,34 +345,33 @@ public class TrackingViewModelTests
     [Fact]
     public async Task ReloadAsync_BeforeFirstLoad_DoesNothing()
     {
-        var mock = MockWithHistory();
+        var mock = MockWithSchedule();
         var vm = CreateVm(mock);
 
         await vm.ReloadAsync();
 
-        mock.Verify(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>()), Times.Never);
+        mock.Verify(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>()), Times.Never);
         Assert.Equal(0, vm.DataVersion);
     }
 
     [Fact]
     public async Task ReloadAsync_WhenItFails_KeepsTheDataAndThrows()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint(new DateOnly(2025, 1, 1)));
+        var mock = MockWithSchedule(new BondScheduleDto(2027, 5, 1000m, []));
         var vm = CreateVm(mock);
         await vm.InitializeAsync();
-        mock.Setup(s => s.GetIndexedHistoryAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("indisponible"));
+        mock.Setup(s => s.GetBondScheduleAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("indisponible"));
 
         await Assert.ThrowsAsync<HttpRequestException>(() => vm.ReloadAsync());
 
-        Assert.Single(vm.ROIC_Series);
+        Assert.Single(vm.BondSchedule);
         Assert.Equal(0, vm.DataVersion);
     }
 
     [Fact]
     public async Task ReloadAsync_WithSelectedPeriod_ClearsTheSelection()
     {
-        var mock = MockWithHistory(TestData.PerformancePoint(new DateOnly(2025, 1, 1)));
-        var vm = CreateVm(mock);
+        var vm = CreateVm(MockWithSchedule(new BondScheduleDto(2027, 5, 1000m, [])));
         await vm.InitializeAsync();
         vm.SelectPeriod(new BondSchedulePeriodDto(2027, null, 100m, [], 0m));
 
