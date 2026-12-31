@@ -133,3 +133,51 @@ function testBuildWatchlistRows() {
   Logger.log(JSON.stringify(rows));
   // Expected: [["ASML","NL0010273215"],["Hermès",""]]
 }
+
+// Fictitious figures (the repository is public): never paste real report data here.
+function buildSampleReportData() {
+  return {
+    date        : "2026-12-28",
+    netCapital  : 50000,
+    assetCount  : 12,
+    averageRisk : 2.1,
+    roi         : { roiOnCapitalEngaged: 8.5 },
+    variations  : {
+      weekly : { portfolio: 0.4, roiOnCapitalEngaged: 1.2 },
+      monthly: { portfolio: 1.5, roiOnCapitalEngaged: -3.4 },
+      ytd    : { portfolio: 6.0, roiOnCapitalEngaged: 12.0 },
+      yearly : null
+    },
+    assetClassDist : [
+      { id: 0, name: "Stocks", currentTotal: 30000, weightInPortfolio: 60 },
+      { id: 1, name: "Bonds",  currentTotal: 20000, weightInPortfolio: 40 }
+    ],
+    supportTypeDist: [{ id: 0, name: "PEA", currentTotal: 50000, weightInPortfolio: 100 }],
+    riskDist       : []
+  };
+}
+
+function testBuildReportHistoryPayload() {
+  Logger.log(JSON.stringify(buildReportHistoryPayload(buildSampleReportData())));
+  // Expected: netCapital 50000, roiOnCapitalEngaged 8.5,
+  // variations.weekly = {netCapital: 0.4, roiOnCapitalEngaged: 1.2}, variations.yearly = null,
+  // assetClasses = [{name:"Stocks", currentTotal:30000, weight:60}, {name:"Bonds", currentTotal:20000, weight:40}],
+  // and no assetCount, averageRisk, supportTypeDist or riskDist.
+
+  const noRoi = buildSampleReportData();
+  noRoi.roi = null;
+  noRoi.variations = { weekly: null, monthly: null, ytd: null, yearly: null };
+  Logger.log(JSON.stringify(buildReportHistoryPayload(noRoi)));
+  // Expected: roiOnCapitalEngaged null, every variation null.
+}
+
+function testBuildReportHistoryRow() {
+  Logger.log(JSON.stringify(buildReportHistoryRow(new Date(2026, 11, 28, 8, 0, 5), buildSampleReportData())));
+  // Expected: ["2026-12-28T08:00:05", "2026-12-28", "{\"netCapital\":50000,...}"]
+}
+
+function testLogWeeklyReport() {
+  // Writes a real row in the ReportHistory sheet (created if missing), with fictitious figures:
+  // check that the three cells are plain text, then delete the row by hand.
+  logWeeklyReport(buildSampleReportData());
+}

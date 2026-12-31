@@ -14,6 +14,7 @@ public class SyncServiceTests
     private readonly Mock<IAssetsService> _assets = new();
     private readonly Mock<ISnapshotService> _snapshots = new();
     private readonly Mock<IWatchlistService> _watchlist = new();
+    private readonly Mock<IReportHistoryService> _reports = new();
 
     private SyncService CreateService(HttpResponseMessage response, string? syncUrl = "https://script.google.com/exec", string? syncKey = "secret")
     {
@@ -33,7 +34,7 @@ public class SyncServiceTests
             })
             .Build();
 
-        return new SyncService(httpClient, configuration, _assets.Object, _snapshots.Object, _watchlist.Object, NullLogger<SyncService>.Instance);
+        return new SyncService(httpClient, configuration, _assets.Object, _snapshots.Object, _watchlist.Object, _reports.Object, NullLogger<SyncService>.Instance);
     }
 
     private void VerifyCachesInvalidated(Times times)
@@ -41,6 +42,7 @@ public class SyncServiceTests
         _assets.Verify(a => a.InvalidateCache(), times);
         _snapshots.Verify(s => s.InvalidateCache(), times);
         _watchlist.Verify(w => w.InvalidateCache(), times);
+        _reports.Verify(r => r.InvalidateCache(), times);
     }
 
     private static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json)
@@ -100,7 +102,7 @@ public class SyncServiceTests
             })
             .Build();
 
-        var service = new SyncService(httpClient, configuration, _assets.Object, _snapshots.Object, _watchlist.Object, NullLogger<SyncService>.Instance);
+        var service = new SyncService(httpClient, configuration, _assets.Object, _snapshots.Object, _watchlist.Object, _reports.Object, NullLogger<SyncService>.Instance);
 
         var result = await service.TriggerAsync();
 

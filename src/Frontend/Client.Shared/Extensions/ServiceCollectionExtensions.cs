@@ -39,12 +39,15 @@ public static class ServiceCollectionExtensions
             .AddHttpMessageHandler<DashboardPasswordHandler>();
         services.AddHttpClient<IEvaluationService, EvaluationService>(client => client.BaseAddress = apiBaseUri)
             .AddHttpMessageHandler<DashboardPasswordHandler>();
+        services.AddHttpClient<IReportService, ReportService>(client => client.BaseAddress = apiBaseUri)
+            .AddHttpMessageHandler<DashboardPasswordHandler>();
 
         services.AddScoped<IPanelDistributionService, PanelDistributionService>();
 
         services.AddScoped<DashboardViewModel>();
         services.AddScoped<PerformanceViewModel>();
         services.AddScoped<BondScheduleViewModel>();
+        services.AddScoped<ReportHistoryViewModel>();
         services.AddScoped<LoginGateViewModel>();
         services.AddScoped<AppViewModel>();
         services.AddScoped<MainViewModel>();
@@ -57,6 +60,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<DashboardViewModel>());
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<PerformanceViewModel>());
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<BondScheduleViewModel>());
+        services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<ReportHistoryViewModel>());
         services.AddScoped<IRefreshableViewModel>(sp => sp.GetRequiredService<EvaluationsViewModel>());
 
         return services;

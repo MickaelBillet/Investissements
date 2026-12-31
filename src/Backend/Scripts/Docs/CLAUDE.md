@@ -8,7 +8,7 @@ Les Scripts s'exécutent exclusivement dans l'**éditeur Google Apps Script** (s
 
 Trois responsabilités :
 - **ETL quotidien** (trigger 06h00) : synchroniser les valeurs courantes depuis le Bilan (SOURCE), créer les actifs nouvellement apparus, recopier la watchlist, calculer et appender un snapshot dans la feuille historique (DEST)
-- **Rapport hebdomadaire** (trigger lundi 08h00) : email HTML récapitulatif
+- **Rapport hebdomadaire** (trigger lundi 08h00) : email HTML récapitulatif, dont les principaux chiffres sont ensuite conservés dans l'onglet `ReportHistory` (DEST)
 - **Synchronisation manuelle** (`SyncWebApp.gs`) : unique point d'entrée HTTP (`doGet`), protégé par clé secrète, qui relance `snapshotQuotidien()` à la demande du bouton « Synchroniser » du dashboard
 
 Le dashboard (Api Azure Functions) **lit** le Sheet `InvestData` directement via l'API Google Sheets officielle (compte de service ; il n'écrit que l'onglet `StockEvaluations`, qu'aucun script ne touche), voir `src/Backend/Api/Docs/CLAUDE.md`. Il n'appelle ces scripts que pour la synchronisation manuelle (`POST /api/sync` → `SyncService` → `GET .../exec?key=...`).
@@ -30,7 +30,8 @@ Le dashboard (Api Azure Functions) **lit** le Sheet `InvestData` directement via
 | `SupportTypeService.gs` | `handleSupportType("getDistribution", ...)` — utilisé par le rapport hebdo |
 | `AssetService.gs` | `handleAsset("getDistributionByRisk", ...)` — utilisé par le rapport hebdo |
 | `MetricsService.gs` | Calcul du ROI et des variations S/M/YTD/1A depuis l'historique snapshot |
-| `WeeklyReportService.gs` | Rapport email HTML hebdomadaire — envoyé chaque lundi à 08h00 |
+| `WeeklyReportService.gs` | Rapport email HTML hebdomadaire — envoyé chaque lundi à 08h00, puis historisé par `logWeeklyReport` |
+| `ReportHistoryService.gs` | Historique des rapports : `buildReportHistoryPayload` (extrait les chiffres conservés, fonction pure), `buildReportHistoryRow`, `logWeeklyReport` (ajoute la ligne dans `ReportHistory`, ne lève jamais d'exception), `getOrCreateReportHistorySheet` |
 | `Test.gs` | Fonctions de test manuelles — appellent les handlers directement (plus de simulation HTTP) |
 
 > `AssetTypeService.gs`, `SectorService.gs`, `SupportService.gs` et `GeographyService.gs` ont été supprimés — ils ne servaient que l'ancien Web App HTTP, plus appelés par personne depuis la migration vers l'API Google Sheets côté Api.
@@ -110,9 +111,18 @@ Si un nouveau besoin de lecture apparaît côté rapport hebdo, ajouter l'action
 
 ## 7. Tests (`Test.gs`)
 
-Pas de framework : fonctions `test*` à lancer dans l'éditeur. Disponibles : `testSnapshotGetHistory`, `testAssetClassGetDistribution`, `testSupportTypeGetDistribution`, `testAssetGetDistributionByRisk`, `testRapportHebdomadaire`, `testGetNextAssetId`, `testFindNewAssetsToAdd`, `testBuildNewAssetRow`, `testBuildSnapshotRow`, `testReadSourceWatchlistNames`, `testBuildWatchlistRows`. Ajouter une fonction de test pour toute nouvelle fonction ou action.
+Pas de framework : fonctions `test*` à lancer dans l'éditeur. Disponibles : `testSnapshotGetHistory`, `testAssetClassGetDistribution`, `testSupportTypeGetDistribution`, `testAssetGetDistributionByRisk`, `testRapportHebdomadaire`, `testGetNextAssetId`, `testFindNewAssetsToAdd`, `testBuildNewAssetRow`, `testBuildSnapshotRow`, `testReadSourceWatchlistNames`, `testBuildWatchlistRows`, `testBuildReportHistoryPayload`, `testBuildReportHistoryRow`, `testLogWeeklyReport` (écrit une vraie ligne de chiffres fictifs dans `ReportHistory` : la supprimer ensuite). Les données de test sont fictives : le dépôt est public. Ajouter une fonction de test pour toute nouvelle fonction ou action.
 
 ---
+
+## 7bis. Historique des rapports (`ReportHistoryService.gs`)
+
+`rapportHebdomadaire()` appelle `logWeeklyReport(reportData)` **après** un `MailApp.sendEmail` réussi : l'historique ne liste que des rapports réellement envoyés. Toute erreur d'historisation est journalisée (`Logger.log`) et jamais propagée.
+
+- Onglet `ReportHistory` (DEST), une ligne par rapport, jamais modifiée ; créé avec son en-tête au premier usage s'il n'existe pas. Colonnes `COL_RH_SENT_AT` (A, `yyyy-MM-ddTHH:mm:ss`, fuseau du script), `COL_RH_REPORT_DATE` (B, `yyyy-MM-dd`, date du snapshot), `COL_RH_PAYLOAD` (C, JSON). Schéma : `CLAUDE.md` racine §6.3quinquies.
+- Les trois cellules sont mises au format texte (`@`) avant l'écriture : sans cela, Sheets convertit les dates en valeurs de date.
+- `buildReportHistoryPayload` ne garde que le capital net engagé, le ROI, leurs variations et la répartition par classe d'actifs (nom, valeur, poids en %). La variation nommée `portfolio` par `computeVariations()` (celle du capital net engagé) est renommée `netCapital` dans le JSON ; l'e-mail est inchangé.
+- Les rapports envoyés avant la mise en service ne sont pas récupérés.
 
 ## 8. Enumerations et constantes (`Config.gs`)
 

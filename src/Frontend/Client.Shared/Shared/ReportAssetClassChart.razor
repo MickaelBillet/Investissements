@@ -1,0 +1,111 @@
+@using InvestissementsDashboard.Shared.Models.Reports
+@implements IDisposable
+@inject ILocalizationService L
+@inject IPrivacyModeService Privacy
+@using Microsoft.Extensions.Logging
+@inject ILogger<ReportAssetClassChart> Logger
+
+@* Asset class distribution over time, stacked areas: weights (%) or amounts (€). *@
+<div style="height:320px;">
+    @if (Reports.Count == 0 || AssetClassNames.Count == 0)
+    {
+        <MudStack Justify="Justify.Center" AlignItems="AlignItems.Center" Style="height:100%;">
+            <MudText Typo="Typo.body2" Style="color:#787774;">@L.Translate("Empty_NoData")</MudText>
+        </MudStack>
+    }
+    else
+    {
+        <ApexChart @ref="_chart" TItem="WeeklyReportEntry" Options="_options">
+            @foreach (var assetClass in AssetClassNames)
+            {
+                <ApexPointSeries TItem="WeeklyReportEntry"
+                                 Items="@Reports"
+                                 Name="@LabelFor(assetClass)"
+                                 SeriesType="SeriesType.Area"
+                                 XValue="@(e => e.ReportDate.ToDateTime(TimeOnly.MinValue))"
+                                 YValue="@(e => ValueFor(e, assetClass))" />
+            }
+        </ApexChart>
+    }
+</div>
+
+@code {
+    /// <summary>Oldest first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WeeklyReportEntry> Reports { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<string> AssetClassNames { get; set; } = [];
+    [Parameter, EditorRequired] public Func<string, string> LabelFor { get; set; } = name => name;
+    [Parameter, EditorRequired] public Func<WeeklyReportEntry, string, decimal> ValueFor { get; set; } = (_, _) => 0m;
+    /// <summary>The parent recreates the chart (@key) when this changes: ApexCharts does not redraw on new data alone.</summary>
+    [Parameter] public bool ShowWeights { get; set; } = true;
+
+    private ApexChart<WeeklyReportEntry>? _chart;
+
+    private const string WeightFormatter = "function(val) { return val.toFixed(1) + ' %'; }";
+    private const string AmountFormatter = "function(val) { return val.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €'; }";
+    private const string HiddenFormatter = "function(val) { return '*****'; }";
+
+    private readonly ApexChartOptions<WeeklyReportEntry> _options = new()
+    {
+        Chart = new Chart
+        {
+            Background = "transparent",
+            Toolbar    = new Toolbar { Show = false },
+            Type       = ApexCharts.ChartType.Area,
+            Height     = "100%",
+            Stacked    = true
+        },
+        // Asset class palette of the dashboard (Client.Shared/Docs/CLAUDE.md §6).
+        Colors = ["#CE8BA0", "#E06D6D", "#4DAB9A", "#9B8DD6", "#D4A844", "#A0A0A0", "#787774", "#2383E2"],
+        Stroke = new Stroke { Curve = Curve.Smooth, Width = 1 },
+        Fill   = new Fill { Type = FillType.Solid, Opacity = 0.6 },
+        Xaxis  = new XAxis
+        {
+            Type   = XAxisType.Datetime,
+            Labels = new XAxisLabels
+            {
+                Style                 = new AxisLabelStyle { Colors = "#787774", FontSize = "12px" },
+                DatetimeUTC           = false,
+                HideOverlappingLabels = true,
+                DatetimeFormatter     = new DatetimeFormatter { Day = "dd/MM/yy" }
+            }
+        },
+        Yaxis      = [new YAxis { Labels = new YAxisLabels() }],
+        Legend     = new Legend { Position = LegendPosition.Bottom },
+        Grid       = new Grid { BorderColor = "#E9E9E7" },
+        DataLabels = new DataLabels { Enabled = false }
+    };
+
+    protected override void OnInitialized()
+    {
+        Privacy.OnChange += HandlePrivacyChanged;
+    }
+
+    protected override void OnParametersSet()
+    {
+        ApplyFormatter();
+        // Weights add up to 100 %: a fixed axis keeps the reading stable from one week to the next.
+        _options.Yaxis![0].Max = ShowWeights ? 100 : null;
+        _options.Yaxis![0].Min = 0;
+    }
+
+    private void ApplyFormatter() =>
+        _options.Yaxis![0].Labels!.Formatter = ShowWeights ? WeightFormatter : Privacy.IsHidden ? HiddenFormatter : AmountFormatter;
+
+    private async void HandlePrivacyChanged()
+    {
+        try
+        {
+            ApplyFormatter();
+            if (_chart is not null)
+                await _chart.UpdateOptionsAsync(false, false, false);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            // async void: an exception here would crash the circuit; the chart simply keeps its previous labels.
+            Logger.LogWarning(ex, "Redrawing the chart after a privacy mode change failed");
+        }
+    }
+
+    public void Dispose() => Privacy.OnChange -= HandlePrivacyChanged;
+}

@@ -3,6 +3,7 @@ using System.Text.Json;
 using InvestissementsDashboard.Shared.Models;
 using InvestissementsDashboard.Shared.Constants;
 using InvestissementsDashboard.Shared.Models.Evaluations;
+using InvestissementsDashboard.Shared.Models.Reports;
 
 namespace InvestissementsDashboard.Api.Mappers;
 
@@ -77,6 +78,11 @@ internal static class SheetMappers
         PropertyNameCaseInsensitive = true
     };
 
+    // --- ReportHistory sheet column indexes, mirrors COL_RH_* in Scripts/Config.gs ---
+    private const int ColRhSentAt     = 0;
+    private const int ColRhReportDate = 1;
+    private const int ColRhPayload    = 2;
+
     // --- AssetType sheet column indexes ---
     private const int ColAtId                = 0;
     private const int ColAtName              = 1;
@@ -93,6 +99,10 @@ internal static class SheetMappers
 
     public static IReadOnlyList<IReadOnlyList<object>> GetSnapshotRows(IReadOnlyList<IReadOnlyList<object>> rawRows)
         => rawRows.Skip(1).Where(row => !string.IsNullOrEmpty(AsString(Cell(row, ColSnapDate)))).ToList();
+
+    // Rows left blank (e.g. a test row cleared by hand) are not reports: only rows with a payload are read.
+    public static IReadOnlyList<IReadOnlyList<object>> GetReportHistoryRows(IReadOnlyList<IReadOnlyList<object>> rawRows)
+        => rawRows.Skip(1).Where(row => !string.IsNullOrWhiteSpace(AsString(Cell(row, ColRhPayload)))).ToList();
 
     public static IReadOnlyList<IReadOnlyList<object>> GetWatchlistRows(IReadOnlyList<IReadOnlyList<object>> rawRows)
         => rawRows.Skip(1).Where(row => !string.IsNullOrWhiteSpace(AsString(Cell(row, ColWlName)))).ToList();
@@ -162,6 +172,47 @@ internal static class SheetMappers
         Name: AsString(Cell(row, ColWlName))?.Trim() ?? "",
         Isin: AsString(Cell(row, ColWlIsin))?.Trim() ?? ""
     );
+
+    // --- ReportHistory ---
+
+    // Shape of the PayloadJson column written by buildReportHistoryPayload() (Scripts/ReportHistoryService.gs).
+    private sealed record ReportPayload(
+        decimal? NetCapital,
+        decimal? RoiOnCapitalEngaged,
+        ReportVariations? Variations,
+        IReadOnlyList<ReportAssetClass>? AssetClasses);
+
+    /// <summary>
+    /// Maps one report row. Returns <see langword="null"/> for a row the caller must log and skip: unreadable
+    /// send time or report date, invalid JSON, or no net capital (always written by the script).
+    /// </summary>
+    public static WeeklyReportEntry? BuildWeeklyReportEntry(IReadOnlyList<object> row)
+    {
+        var sentAt     = AsDateTimeOrNull(Cell(row, ColRhSentAt));
+        var reportDate = AsDateOrNull(Cell(row, ColRhReportDate));
+        if (sentAt is null || reportDate is null) return null;
+
+        ReportPayload? payload;
+        try
+        {
+            payload = JsonSerializer.Deserialize<ReportPayload>(AsString(Cell(row, ColRhPayload))!, DetailsJsonOptions);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        if (payload?.NetCapital is not { } netCapital) return null;
+
+        return new WeeklyReportEntry(
+            SentAt             : sentAt.Value,
+            ReportDate         : reportDate.Value,
+            NetCapital         : netCapital,
+            RoiOnCapitalEngaged: payload.RoiOnCapitalEngaged,
+            Variations         : payload.Variations ?? new ReportVariations(null, null, null, null),
+            AssetClasses       : (payload.AssetClasses ?? [])
+                .Where(c => !string.IsNullOrWhiteSpace(c?.Name))
+                .ToList());
+    }
 
     // --- StockEvaluations ---
 
@@ -400,6 +451,16 @@ internal static class SheetMappers
         null or "" => null,
         double or long or int => AsDate(v),
         _ => DateOnly.TryParseExact(AsString(v)!.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
+    };
+
+    // The script writes the send time as plain text; a cell reformatted by hand comes back as a serial number.
+    private static DateTime? AsDateTimeOrNull(object? v) => v switch
+    {
+        null or "" => null,
+        double d => SheetsEpoch.AddDays(d),
+        long l   => SheetsEpoch.AddDays(l),
+        int i    => SheetsEpoch.AddDays(i),
+        _ => DateTime.TryParseExact(AsString(v)!.Trim(), "yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
     };
 
     private static bool AsBool(object? v) => v switch

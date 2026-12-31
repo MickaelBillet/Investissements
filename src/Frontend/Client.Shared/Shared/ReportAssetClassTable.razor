@@ -1,0 +1,53 @@
+@using InvestissementsDashboard.Shared.Models.Reports
+@implements IDisposable
+@inject ILocalizationService L
+@inject IPrivacyModeService Privacy
+
+@* One line per report, one column per asset class (value and weight), plus the total. *@
+<MudTable Items="@Reports" Dense="true" Hover="true" Elevation="0" HorizontalScrollbar="true"
+          Style="border:1px solid #E9E9E7;border-radius:6px;margin-top:16px;">
+    <HeaderContent>
+        <MudTh Style="color:#787774;font-size:12px;">@L.Translate("Col_EvaluationDate")</MudTh>
+        @foreach (var assetClass in AssetClassNames)
+        {
+            <MudTh Style="color:#787774;font-size:12px;text-align:right;">@LabelFor(assetClass)</MudTh>
+        }
+        <MudTh Style="color:#787774;font-size:12px;text-align:right;">@L.Translate("Table_Total")</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="@L.Translate("Col_EvaluationDate")">@context.ReportDate.ToString("dd/MM/yyyy")</MudTd>
+        @foreach (var assetClass in AssetClassNames)
+        {
+            <MudTd DataLabel="@LabelFor(assetClass)" Style="text-align:right;">
+                @if (Find(context, assetClass) is { } item)
+                {
+                    <div>@item.CurrentTotal.ToEurAmount(Privacy.IsHidden)</div>
+                    <div style="color:#787774;font-size:12px;">@item.Weight.ToPercentage(1)</div>
+                }
+                else
+                {
+                    <span>—</span>
+                }
+            </MudTd>
+        }
+        <MudTd DataLabel="@L.Translate("Table_Total")" Style="text-align:right;font-weight:600;">
+            @TotalFor(context).ToEurAmount(Privacy.IsHidden)
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body2" Style="color:#787774;padding:16px;">@L.Translate("Empty_NoData")</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    /// <summary>Most recent first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WeeklyReportEntry> Reports { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<string> AssetClassNames { get; set; } = [];
+    [Parameter, EditorRequired] public Func<string, string> LabelFor { get; set; } = name => name;
+    [Parameter, EditorRequired] public Func<WeeklyReportEntry, string, ReportAssetClass?> Find { get; set; } = (_, _) => null;
+    [Parameter, EditorRequired] public Func<WeeklyReportEntry, decimal> TotalFor { get; set; } = _ => 0m;
+
+    protected override void OnInitialized() => Privacy.OnChange += StateHasChanged;
+
+    public void Dispose() => Privacy.OnChange -= StateHasChanged;
+}

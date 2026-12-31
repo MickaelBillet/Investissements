@@ -88,6 +88,7 @@ S'y ajoutent l'application Windows MAUI, qui reprend le dashboard et exécute le
 
 ### 4.2 Google Apps Script (ETL quotidien + rapport hebdomadaire)
 - S'exécute automatiquement chaque jour à 06h00 (ETL) et chaque lundi à 08h00 (rapport email)
+- Après l'envoi du rapport hebdomadaire, en conserve les principaux chiffres dans l'onglet `ReportHistory` (§6.3quinquies)
 - Lit les données du jour depuis les onglets snapshot
 - Calcule les agrégats (valeur totale, % par catégorie, etc.)
 - Appende une ligne dans les onglets historiques
@@ -138,7 +139,7 @@ Voir SECURITY.MD
 
 #### 5.2.3 Protection des données Google Sheets
 - Lecture : l'Azure Function lit directement le Sheet `DEST_ID` via l'API Google Sheets, authentifiée par un compte de service dédié (partagé explicitement sur ce Sheet, pas d'accès projet GCP plus large)
-- Écriture des données du portefeuille : seul l'Apps Script (authentifié via le compte Google propriétaire) écrit `Asset`, `Snapshot` et `Watchlist` — ETL quotidien, rapport hebdomadaire, et synchro manuelle déclenchée depuis le dashboard (voir §5.2.5)
+- Écriture des données du portefeuille : seul l'Apps Script (authentifié via le compte Google propriétaire) écrit `Asset`, `Snapshot`, `Watchlist` et `ReportHistory` — ETL quotidien, rapport hebdomadaire, et synchro manuelle déclenchée depuis le dashboard (voir §5.2.5)
 - Écriture des évaluations d'actions : l'Api écrit l'onglet `StockEvaluations`, et lui seul (ajout d'une évaluation par l'outil MCP `save_stock_evaluation`, archivage par `DELETE /api/evaluations/{isin}`). **Décision du 2026-12-14** : le compte de service passe de Lecteur à **Éditeur** (scope `spreadsheets`), car Google ne sait pas limiter l'écriture à un onglet. Garde-fous : `GoogleSheetsClient` refuse toute écriture hors de sa liste blanche (`StockEvaluations`) ; le nom de l'onglet est une constante, jamais une valeur reçue ; toutes les écritures sont en `RAW`, de sorte qu'un texte venu d'un client MCP (ex. `=IMPORTXML(...)`) ne devient jamais une formule ; aucune ligne n'est supprimée (archivage par `IsArchived`)
 - Alternative écartée : faire écrire Apps Script, comme pour la synchro (§5.2.5). Elle garde le compte de service en lecteur, mais ajoute un Web App à déployer à la main et sa latence
 
@@ -149,7 +150,7 @@ Le bouton "Synchroniser" du Client déclenche `snapshotQuotidien()` (le même ET
 - Protection par clé partagée : `doGet` compare `?key=` à la Script Property `SYNC_SECRET_KEY` (jamais commitée dans `src/Backend/Scripts/`, contrairement à `Config.gs`) — pas de protection Google (déploiement "Anyone")
 - Flux : `Client` → `POST /api/sync` (protégé par `DashboardAuthMiddleware`, mot de passe dashboard) → `SyncFunction`/`SyncService` (Api) → `GET .../exec?key=...` (Apps Script) → `snapshotQuotidien()`
 - Le recalcul immédiat de la ligne `Snapshot` du jour met à jour le KPI "Capital net engagé" sans attendre le lendemain 06h00
-- Après un succès, l'Api vide son cache (actifs, snapshots) et le Client recharge les pages déjà ouvertes, sans recharger le navigateur
+- Après un succès, l'Api vide son cache (actifs, snapshots, watchlist, historique des rapports) et le Client recharge les pages déjà ouvertes, sans recharger le navigateur
 - La synchro ne passe pas par le compte de service Azure : c'est Apps Script qui écrit les données du portefeuille (le compte de service n'écrit que `StockEvaluations`, §5.2.3)
 - Config Api (App Settings, jamais commitées) : `APPS_SCRIPT_SYNC_URL`, `APPS_SCRIPT_SYNC_KEY` — voir `src/Backend/Api/Docs/CLAUDE.md` §5
 
@@ -173,7 +174,7 @@ Deux Google Sheets sont utilisés :
 | Constante | Rôle |
 |---|---|
 | `SOURCE_ID` | Feuille personnelle de l'utilisateur — onglet "Bilan" (source des valeurs brutes) |
-| `DEST_ID` | Feuille structurée API — onglets "Asset" et "Snapshot" (écrits par l'Apps Script), "AssetType" et "Watchlist" (maintenus à la main), tous lus directement par l'Api via l'API Google Sheets ; "StockEvaluations" (écrit par l'Api, §6.3quater) |
+| `DEST_ID` | Feuille structurée API — onglets "Asset", "Snapshot" et "ReportHistory" (écrits par l'Apps Script), "AssetType" et "Watchlist" (maintenus à la main), tous lus directement par l'Api via l'API Google Sheets ; "StockEvaluations" (écrit par l'Api, §6.3quater) |
 
 ### 6.1 Principe général
 Le Google Sheets DEST est structuré comme une base de données relationnelle. Chaque onglet représente une table distincte avec un rôle précis.
@@ -278,6 +279,32 @@ Une ligne par évaluation d'action (historique conservé : une nouvelle évaluat
 **Méthode du verdict (décision du 2026-12-21)** : le verdict ne vient plus du seul score moat, mais d'un score sur 100, `verdictScore` = arrondi(0,35 × Q + 0,35 × P + 0,30 × T) : `BuyAdvised` à partir de 75, `BuyPossible` à partir de 60, `Watch` à partir de 45, `Avoid` en dessous, et toujours `Avoid` en phase 4 (veto). Le score moat sur 90 et ses 9 critères sont inchangés. Règles et seuils : `VerdictMethod` (`src/Common/Shared/Constants/`), seule source pour l'Api, le schéma MCP et le dashboard. Ce score n'a pas de colonne : l'Api le recalcule à chaque lecture. Elle lit les colonnes par position : ne pas les déplacer sans adapter `SheetMappers`. Elle refuse toute incohérence entre `Score`, `Quality`, le score envoyé et `Verdict`. **Décision du 2026-12-28** : l'ancienne méthode (« v1 », verdicts `Go` / `ConditionalGo` / `Neutral` / `NoGo`, sans Q, P ni T) n'existe plus, et la notion de version de méthode est retirée partout (modèles, MCP, dashboard) ; une ligne de l'ancienne méthode restée dans le Sheet est illisible, donc ignorée et journalisée. La plage lue s'arrête à la colonne Z : au-delà, une colonne demanderait de l'élargir dans `GoogleSheetsClient.GetRangeAsync`.
 
 Le rapport a sa propre colonne, au lieu de figurer dans `DetailsJson` comme le prévoyait la spécification initiale : une cellule Google Sheets contient au plus 50 000 caractères, et la limite s'appliquerait sinon au rapport et aux critères réunis. Chaque cellule est limitée à 50 000 caractères par la validation de l'Api. L'état « détenue / en watchlist » n'est jamais stocké : l'Api le calcule à chaque lecture (`Asset` par ISIN, `Watchlist` par nom normalisé). Une ligne modifiée à la main dans un état illisible (date, score, composante du verdict, date du graphique, valeur d'enum) est ignorée et journalisée.
+
+### 6.3quinquies Onglet `ReportHistory` (DEST_ID)
+
+Une ligne par rapport hebdomadaire envoyé, jamais modifiée. Écrit **uniquement par Apps Script** (`logWeeklyReport`, après un envoi réussi), créé avec son en-tête au premier usage ; lu par l'Api (`ReportHistoryService`, `GET /api/reports`). Les trois cellules sont en texte brut. Colonnes (index 0-based) :
+
+| Index | Colonne | Constante | Description |
+|---|---|---|---|
+| 0 | A | `COL_RH_SENT_AT` | `SentAt` — texte `yyyy-MM-ddTHH:mm:ss` (fuseau du script) : moment de l'envoi |
+| 1 | B | `COL_RH_REPORT_DATE` | `ReportDate` — texte `yyyy-MM-dd` : date du snapshot sur lequel porte le rapport |
+| 2 | C | `COL_RH_PAYLOAD` | `PayloadJson` — chiffres conservés, schéma ci-dessous |
+
+```json
+{
+  "netCapital": 50000.0,
+  "roiOnCapitalEngaged": 8.5,
+  "variations": {
+    "weekly":  { "netCapital": 0.4, "roiOnCapitalEngaged": 1.2 },
+    "monthly": { "netCapital": 1.5, "roiOnCapitalEngaged": -3.4 },
+    "ytd":     { "netCapital": 6.0, "roiOnCapitalEngaged": 12.0 },
+    "yearly":  null
+  },
+  "assetClasses": [ { "name": "Stocks", "currentTotal": 30000.0, "weight": 60.0 } ]
+}
+```
+
+Variations et poids en pourcentage (0–100), comme dans l'e-mail. Une période sans référence vaut `null` (« — » dans l'e-mail), de même que `roiOnCapitalEngaged` ou l'une de ses variations quand le ROI de référence est nul. Le total des classes d'actifs n'est pas stocké : il se recalcule. Le nombre d'actifs, le risque moyen et les répartitions par type de support et par niveau de risque ne sont pas conservés (décisions du 2026-12-30 et du 2026-12-31, `Docs/PLAN-FONCTIONNALITES.md` §1). Les rapports antérieurs à la mise en service ne sont pas récupérés.
 
 ### 6.4 Valeur sentinelle `"ND"`
 

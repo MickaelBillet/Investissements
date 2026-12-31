@@ -141,11 +141,17 @@
   <data name="BondSchedule_QuarterlyToggle" xml:space="preserve"><value>Vue trimestrielle</value></data>
   <data name="Tracking_Tab_History"         xml:space="preserve"><value>Performance</value></data>
   <data name="Tracking_Tab_BondSchedule"    xml:space="preserve"><value>Échéancier</value></data>
+  <data name="Tracking_Tab_Reports"         xml:space="preserve"><value>Rapports</value></data>
+  <data name="Reports_AssetClasses"  xml:space="preserve"><value>Répartition par classe d'actifs</value></data>
+  <data name="Reports_ShowWeights"   xml:space="preserve"><value>Poids (%)</value></data>
+  <data name="Reports_Empty"         xml:space="preserve"><value>Aucun rapport hebdomadaire enregistré pour l'instant : le premier apparaîtra après l'envoi du prochain rapport du lundi.</value></data>
+  <data name="Col_Value"             xml:space="preserve"><value>Valeur</value></data>
 
   <!-- Erreurs -->
   <data name="Error_PageNotFound"   xml:space="preserve"><value>Page non trouvée.</value></data>
   <data name="Error_LoadingData"    xml:space="preserve"><value>Impossible de charger les données : {0}</value></data>
   <data name="Error_LoadingHistory" xml:space="preserve"><value>Impossible de charger l'historique : {0}</value></data>
+  <data name="Error_LoadingReports" xml:space="preserve"><value>Impossible de charger l'historique des rapports : {0}</value></data>
   <data name="Error_LoadingBondSchedule" xml:space="preserve"><value>Impossible de charger l'échéancier obligataire : {0}</value></data>
   <data name="Login_Title"          xml:space="preserve"><value>Accès restreint</value></data>
   <data name="Login_PasswordLabel"  xml:space="preserve"><value>Mot de passe</value></data>

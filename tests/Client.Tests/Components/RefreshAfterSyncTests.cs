@@ -5,6 +5,7 @@ using InvestissementsDashboard.Client.Tests.Helpers;
 using InvestissementsDashboard.Client.ViewModels;
 using InvestissementsDashboard.Client.Views;
 using InvestissementsDashboard.Shared.Models;
+using InvestissementsDashboard.Shared.Models.Reports;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -41,6 +42,12 @@ public class RefreshAfterSyncTests : BunitContext, IAsyncLifetime
         return Services.GetRequiredService<PerformanceViewModel>();
     }
 
+    private ReportHistoryViewModel RegisterReportHistory(Mock<IReportService> reports)
+    {
+        Services.AddSingleton(sp => new ReportHistoryViewModel(reports.Object, sp.GetRequiredService<ILocalizationService>(), NullLogger<ReportHistoryViewModel>.Instance));
+        return Services.GetRequiredService<ReportHistoryViewModel>();
+    }
+
     private BondScheduleViewModel RegisterBondSchedule()
     {
         Services.AddSingleton(sp => new BondScheduleViewModel(_portfolio.Object, sp.GetRequiredService<ILocalizationService>(), NullLogger<BondScheduleViewModel>.Instance));
@@ -70,6 +77,22 @@ public class RefreshAfterSyncTests : BunitContext, IAsyncLifetime
             .ReturnsAsync(Array.Empty<BondScheduleDto>());
         var viewModel = RegisterBondSchedule();
         var cut = Render<BondScheduleTab>();
+        cut.WaitForAssertion(() => Assert.Contains(Failure, cut.Markup));
+
+        await cut.InvokeAsync(() => viewModel.ReloadAsync());
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain(Failure, cut.Markup));
+    }
+
+    [Fact]
+    public async Task ReportHistoryTab_AfterReload_RendersTheNewData()
+    {
+        var reports = new Mock<IReportService>();
+        reports.SetupSequence(s => s.GetHistoryAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException(Failure))
+            .ReturnsAsync(Array.Empty<WeeklyReportEntry>());
+        var viewModel = RegisterReportHistory(reports);
+        var cut = Render<ReportHistoryTab>();
         cut.WaitForAssertion(() => Assert.Contains(Failure, cut.Markup));
 
         await cut.InvokeAsync(() => viewModel.ReloadAsync());

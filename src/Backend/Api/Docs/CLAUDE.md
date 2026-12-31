@@ -38,6 +38,7 @@ src/Backend/Api/
 │   ├── GeographyFunction.cs
 │   ├── McpFunction.cs             # Endpoint MCP POST /api/mcp
 │   ├── PortfolioMetricsFunction.cs
+│   ├── ReportsFunction.cs         # GET /api/reports — historique des rapports hebdomadaires (onglet ReportHistory)
 │   ├── SectorFunction.cs          # GET /api/portfolio/sector/{assetClass}
 │   ├── SnapshotFunction.cs
 │   ├── StockEvaluationsFunction.cs # GET /api/evaluations, GET et DELETE /api/evaluations/{isin} — classement, historique, archivage
@@ -51,6 +52,7 @@ src/Backend/Api/
 │   ├── IBondScheduleService.cs
 │   ├── IGeographyService.cs
 │   ├── IPortfolioMetricsService.cs
+│   ├── IReportHistoryService.cs
 │   ├── ISectorService.cs
 │   ├── ISnapshotService.cs
 │   ├── IStockEvaluationService.cs # + EvaluationRankingFilter (filtres optionnels du classement)
@@ -69,6 +71,7 @@ src/Backend/Api/
 │   ├── BondScheduleService.cs
 │   ├── GeographyService.cs
 │   ├── PortfolioMetricsService.cs
+│   ├── ReportHistoryService.cs    # Onglet ReportHistory (écrit par Apps Script) : mapping du JSON, lignes illisibles ignorées et journalisées, cache 5 min
 │   ├── SectorService.cs           # Répartition sectorielle (secteur simple = 100 %, ou ventilation pondérée via SectorParser)
 │   ├── SnapshotService.cs
 │   ├── StockEvaluationService.cs  # Onglet StockEvaluations : classement (jointures Asset/Watchlist), historique, enregistrement, archivage (voir §10ter)
@@ -189,6 +192,7 @@ Ne jamais lire ces valeurs autrement que via `IConfiguration` injecté.
 | GET | `/api/evaluations` | Classement des évaluations d'actions (`EvaluationRankingRow[]`, sans détail) — `StockEvaluationsFunction` / `StockEvaluationService` |
 | GET | `/api/evaluations/{isin}` | Historique complet d'un ISIN, archivées comprises, avec détail et rapport (`StockEvaluation[]`) ; `404` si inconnu, `400` si ISIN invalide |
 | DELETE | `/api/evaluations/{isin}` | Archive toutes les évaluations de l'ISIN (`IsArchived = TRUE`, aucune suppression) ; `204`, `404` si inconnu, `400` si ISIN invalide |
+| GET | `/api/reports` | Historique des rapports hebdomadaires (`WeeklyReportEntry[]`, du plus récent au plus ancien) — `ReportsFunction` / `ReportHistoryService` |
 
 Dimensions valides pour `/api/assets/distribution/{dimension}` : `assetClass`, `assetType`, `support`, `supportType`.
 
@@ -248,7 +252,7 @@ Le dashboard déclenche plusieurs services en parallèle au chargement (`Task.Wh
 
 À reproduire pour tout nouvel appel Sheets partagé par plusieurs services invoqués en parallèle.
 
-**Invalidation :** après une synchronisation réussie, `SyncService` appelle `IAssetsService.InvalidateCache()`, `ISnapshotService.InvalidateCache()` et `IWatchlistService.InvalidateCache()`, pour que le rechargement du Client (et le MCP `get_watchlist`) lise ce que l'ETL vient d'écrire. Seule la référence `AssetType` reste en cache : l'ETL ne l'écrit pas. **Limite :** `IMemoryCache` est propre à chaque instance de l'Api. Si plusieurs instances tournent, seule celle qui a traité la synchronisation est vidée ; les autres servent leur copie jusqu'à expiration (30 s, ou 5 min pour l'historique).
+**Invalidation :** après une synchronisation réussie, `SyncService` appelle `IAssetsService.InvalidateCache()`, `ISnapshotService.InvalidateCache()`, `IWatchlistService.InvalidateCache()` et `IReportHistoryService.InvalidateCache()`, pour que le rechargement du Client (et le MCP `get_watchlist`) lise ce que l'ETL vient d'écrire. L'historique des rapports n'est écrit que par le rapport hebdomadaire, pas par l'ETL : son cache est vidé pour qu'un rapport envoyé, ou une ligne corrigée à la main, apparaisse dès la synchronisation (décision du 2026-12-31). Seule la référence `AssetType` reste en cache. **Limite :** `IMemoryCache` est propre à chaque instance de l'Api. Si plusieurs instances tournent, seule celle qui a traité la synchronisation est vidée ; les autres servent leur copie jusqu'à expiration (30 s, ou 5 min pour l'historique).
 
 ---
 
@@ -265,7 +269,7 @@ Le dashboard déclenche plusieurs services en parallèle au chargement (`Task.Wh
 
 ## 10. Synchronisation manuelle (`SyncService`)
 
-`SyncService.TriggerAsync` lit `APPS_SCRIPT_SYNC_URL` et `APPS_SCRIPT_SYNC_KEY` via `IConfiguration`, appelle `GET <url>?key=<clé>` (clé URL-encodée) et traduit la réponse JSON de `src/Backend/Scripts/SyncWebApp.gs` en `SyncResultDto(Success, AddedCount, ErrorMessage)`. Jamais d'exception vers l'appelant : configuration absente, réponse non-JSON (déploiement du Web App à vérifier), erreur Apps Script et erreurs réseau/timeout sont toutes converties en `SyncResultDto` avec `Success = false` et un message en français. En cas de succès, les caches des actifs et des snapshots sont vidés (§8). `SyncFunction` renvoie `200` avec ce DTO, ou `500` sur exception inattendue. Le `HttpClient` a un timeout de 100 s : l'ETL complet est long, mais reste sous la limite de 45 s du proxy SWA seulement si Apps Script répond vite (au-delà, le Client voit une erreur 500).
+`SyncService.TriggerAsync` lit `APPS_SCRIPT_SYNC_URL` et `APPS_SCRIPT_SYNC_KEY` via `IConfiguration`, appelle `GET <url>?key=<clé>` (clé URL-encodée) et traduit la réponse JSON de `src/Backend/Scripts/SyncWebApp.gs` en `SyncResultDto(Success, AddedCount, ErrorMessage)`. Jamais d'exception vers l'appelant : configuration absente, réponse non-JSON (déploiement du Web App à vérifier), erreur Apps Script et erreurs réseau/timeout sont toutes converties en `SyncResultDto` avec `Success = false` et un message en français. En cas de succès, les caches des actifs, des snapshots, de la watchlist et de l'historique des rapports sont vidés (§8). `SyncFunction` renvoie `200` avec ce DTO, ou `500` sur exception inattendue. Le `HttpClient` a un timeout de 100 s : l'ETL complet est long, mais reste sous la limite de 45 s du proxy SWA seulement si Apps Script répond vite (au-delà, le Client voit une erreur 500).
 
 ---
 
@@ -298,11 +302,11 @@ Onglet `StockEvaluations` (colonnes : `CLAUDE.md` racine §6.3quater). Seul ongl
 
 ## 11. Tests (`tests/Api.Tests/`)
 
-xUnit + Moq, 382 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
-- `Functions/` — `AgentConfigFunction`, `AssetsFunction`, `AuthFunction`, `McpFunction`, `SectorFunction`, `StockEvaluationsFunction`, `WatchlistFunction`, `WebSearchFunction`
+xUnit + Moq, 405 tests, nommage `[Méthode]_[Scénario]_[RésultatAttendu]` :
+- `Functions/` — `AgentConfigFunction`, `AssetsFunction`, `AuthFunction`, `McpFunction`, `ReportsFunction`, `SectorFunction`, `StockEvaluationsFunction`, `WatchlistFunction`, `WebSearchFunction`
 - `Mcp/` — `McpHandlerTests`
 - `Middleware/` — `DashboardAuthMiddleware`
-- `Services/` — `AgentConfigService`, `AssetsService`, `BondScheduleService`, `GeographyService`, `PortfolioMetricsService`, `SectorService`, `SnapshotService`, `StockEvaluationService`, `SyncService`, `WatchlistService`, `WebSearchService`
+- `Services/` — `AgentConfigService`, `AssetsService`, `BondScheduleService`, `GeographyService`, `PortfolioMetricsService`, `ReportHistoryService`, `SectorService`, `SnapshotService`, `StockEvaluationService`, `SyncService`, `WatchlistService`, `WebSearchService`
 - `Utils/` — `CompanyNameNormalizer` ; `Validation/` — `StockEvaluationValidator`, `VerdictMethod`
 
 Commande : `dotnet test "tests/Api.Tests/InvestissementsDashboard.Api.Tests.csproj"` (seule suite exécutée par la CI).

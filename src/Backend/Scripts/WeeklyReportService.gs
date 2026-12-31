@@ -42,6 +42,9 @@ function rapportHebdomadaire() {
   const subject = `Rapport hebdomadaire — Investissements — ${lastSnapshot.date}`;
   MailApp.sendEmail(REPORT_EMAIL, subject, "", { htmlBody: buildReportHtml(reportData) });
   Logger.log("Weekly report sent to " + REPORT_EMAIL);
+
+  // Only once the email is sent: the history lists reports that actually went out.
+  logWeeklyReport(reportData);
 }
 
 // --- HTML email builder ---
