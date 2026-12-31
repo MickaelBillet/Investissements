@@ -449,14 +449,21 @@ internal static class SheetMappers
     private static DateOnly? AsDateOrNull(object? v) => v switch
     {
         null or "" => null,
+        // Date-only text stays a string, but text carrying a time is parsed by Google's client library (see AsDateTimeOrNull).
+        DateTime dt        => DateOnly.FromDateTime(dt),
+        DateTimeOffset dto => DateOnly.FromDateTime(dto.DateTime),
         double or long or int => AsDate(v),
         _ => DateOnly.TryParseExact(AsString(v)!.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
     };
 
-    // The script writes the send time as plain text; a cell reformatted by hand comes back as a serial number.
+    // The script writes the send time as plain text, but Google's client library (Newtonsoft, default date parsing)
+    // turns ISO text such as "2026-12-31T09:34:50" into a DateTime before it reaches us. A cell reformatted by hand
+    // comes back as a serial number.
     private static DateTime? AsDateTimeOrNull(object? v) => v switch
     {
         null or "" => null,
+        DateTime dt        => dt,
+        DateTimeOffset dto => dto.DateTime,
         double d => SheetsEpoch.AddDays(d),
         long l   => SheetsEpoch.AddDays(l),
         int i    => SheetsEpoch.AddDays(i),

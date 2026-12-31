@@ -11,6 +11,8 @@
   <ItemGroup>
     <PackageReference Include="Blazor-ApexCharts" Version="7.0.0" />
     <PackageReference Include="Markdig" Version="1.6.0" />
+    <!-- Pinned: MudBlazor and ApexCharts pull 10.0.1, whose Microsoft.Extensions.Validation is affected by GHSA-rqwp-67g9-2w53. -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
     <PackageReference Include="MudBlazor" Version="9.9.0" />
   </ItemGroup>
 
